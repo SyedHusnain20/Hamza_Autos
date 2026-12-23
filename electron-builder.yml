@@ -1,0 +1,6 @@
+appId: com.rrsolutions.autopartskhata
+productName: Auto Parts Khata
+files: [out/**, package.json]
+win: { target: nsis }
+nsis: { oneClick: true, perMachine: false, createDesktopShortcut: true }
+npmRebuild: false
