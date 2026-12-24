@@ -1,0 +1,103 @@
+import { Component, createContext, useContext, useState, type ComponentProps, type ReactNode } from 'react'
+import type { Channel } from '../shared/channels'
+import type { Api, Outputs, inputs } from '../shared/ipc'
+import type { z } from 'zod'
+
+declare global { interface Window { api: Api } }
+
+export async function call<C extends Channel>(channel: C, input?: z.input<(typeof inputs)[C]>): Promise<Outputs[C]> {
+  const reply = await window.api.call(channel, input)
+  if (reply.ok) return reply.data
+  throw new Error(FRIENDLY[reply.code] ?? reply.message)
+}
+
+const FRIENDLY: Record<string, string> = {
+  WRONG_PASSWORD: 'That password is not correct.',
+  WRONG_RECOVERY_CODE: 'That recovery code is not correct.',
+  NOT_ALLOWED: 'The app is locked. Close it and open it again.',
+  BACKUP_INVALID: 'This file is not a usable backup. Choose another one.',
+  BACKUP_FOLDER_BAD: 'Choose backup folders that exist, are different from each other and are outside the app’s own data folder.'
+}
+
+const ToastContext = createContext<(text: string, bad?: boolean) => void>(() => {})
+export const useToast = () => useContext(ToastContext)
+
+export function Toasts({ children }: { children: ReactNode }) {
+  const [toast, setToast] = useState<{ text: string; bad: boolean; id: number }>()
+  const show = (text: string, bad = false) => {
+    const id = Date.now()
+    setToast({ text, bad, id })
+    if (!bad) setTimeout(() => setToast((t) => (t?.id === id ? undefined : t)), 4000)
+  }
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      {toast && (
+        <div role={toast.bad ? 'alert' : 'status'} className={`fixed right-4 bottom-4 flex max-w-md gap-4 rounded px-4 py-3 text-white ${toast.bad ? 'bg-cover-deep' : 'bg-action'}`}>
+          <span>{toast.text}</span>
+          <button onClick={() => setToast(undefined)} className="underline">Close</button>
+        </div>
+      )}
+    </ToastContext.Provider>
+  )
+}
+
+/** Runs an action once at a time and shows any failure. */
+export function useAction() {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const run = async (action: () => Promise<unknown>, done?: string) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await action()
+      if (done) toast(done)
+    } catch (e) {
+      toast((e as Error).message, true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, run }
+}
+
+export function Field({ label, ...props }: { label: string } & ComponentProps<'input'>) {
+  return (
+    <label className="block">
+      <span className="mb-1 block font-semibold">{label}</span>
+      <input {...props} className="w-full rounded border border-rule bg-white px-3 py-2" />
+    </label>
+  )
+}
+
+export function Button({ plain, ...props }: { plain?: boolean } & ComponentProps<'button'>) {
+  const look = plain ? 'border border-rule bg-white' : 'bg-action text-white'
+  return <button type="button" {...props} className={`rounded px-4 py-2 font-semibold disabled:opacity-50 ${look}`} />
+}
+
+export function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
+  const [written, setWritten] = useState(false)
+  return (
+    <div className="space-y-4">
+      <h2 className="text-2xl font-semibold">Write down your recovery code</h2>
+      <p>It resets the password if you forget it. It is shown only this once. Keep the paper away from the laptop.</p>
+      <p data-testid="recovery-code" className="rounded border-2 border-dashed border-cover p-4 text-center text-3xl font-semibold tracking-wider select-all">{code}</p>
+      <label className="flex gap-2"><input type="checkbox" checked={written} onChange={(e) => setWritten(e.target.checked)} /> I have written it down</label>
+      <Button disabled={!written} onClick={onDone}>Continue</Button>
+    </div>
+  )
+}
+
+export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="p-8">
+        <p className="mb-4">This screen stopped working. Saved data is safe.</p>
+        <Button onClick={() => this.setState({ failed: false })}>Try again</Button>
+      </div>
+    )
+  }
+}

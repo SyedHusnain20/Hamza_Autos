@@ -1,0 +1,138 @@
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { z } from 'zod'
+import { CHANNELS, type Channel } from '../shared/channels'
+import { DomainError } from '../shared/errors'
+import { inputs, type Outputs, type Reply, type Settings, type Status } from '../shared/ipc'
+import { businessDate } from '../shared/time'
+import { openDatabase } from './db/connection'
+import { migrate } from './db/migrate'
+import { changePassword, checkPassword, hasPassword, recover, replaceRecoveryCode, setPassword } from './services/auth'
+import { assertBackupFolders, backupTo, checkBackup, listBackups, snapshot } from './services/backup'
+import { write } from './services/db'
+import { getSetting, readSettings, saveSettings, setSetting } from './services/settings'
+
+export interface Dialogs { folder: () => Promise<string | null>; backupFile: () => Promise<string | null> }
+type State = Status['state']
+type Handlers = { [C in Channel]: (input: z.output<(typeof inputs)[C]>) => Outputs[C] | Promise<Outputs[C]> }
+
+// The lock is enforced here, not only on screen. 'auth.status' is always allowed.
+const ALLOWED: Record<State, readonly Channel[]> = {
+  setup: ['setup.complete', 'backup.list', 'backup.restore', 'dialog.folder', 'dialog.backupFile'],
+  locked: ['auth.unlock', 'auth.recover'],
+  unlocked: CHANNELS.filter((c) => !['setup.complete', 'auth.unlock', 'auth.recover'].includes(c))
+}
+
+/** Everything the screens can ask for. Has no Electron imports, so tests can run it directly. */
+export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unknown) => void = () => {}) {
+  const appData = dirname(dbFile)
+  const open = () => {
+    const db = openDatabase(dbFile)
+    try {
+      migrate(db)
+    } catch (e) {
+      db.close()
+      throw e
+    }
+    return db
+  }
+  let db = open()
+  let unlocked = false
+  const state = (): State => (!hasPassword(db) ? 'setup' : unlocked ? 'unlocked' : 'locked')
+  const folders = (s: Settings) => [s.backupFolder, s.backupFolder2]
+
+  function backupNow() {
+    const today = businessDate()
+    const result = backupTo(db, folders(readSettings(db)), today)
+    if (result.done > 0) setSetting(db, 'last_backup_date', today)
+    setSetting(db, 'backup_warning', result.warning)
+    return result
+  }
+
+  function restore(path: string) {
+    checkBackup(path)
+    const safetyDir = join(appData, 'safety')
+    mkdirSync(safetyDir, { recursive: true })
+    const safety = join(safetyDir, `before-restore-${Date.now()}.db`)
+    snapshot(db, safety)
+    const replace = (source: string) => {
+      for (const extra of ['-wal', '-shm']) rmSync(dbFile + extra, { force: true })
+      copyFileSync(source, dbFile)
+      db = open()
+    }
+    db.close()
+    try {
+      replace(path)
+    } catch (e) {
+      replace(safety)
+      throw e
+    }
+    unlocked = false // the restored data has its own password
+  }
+
+  const handlers: Handlers = {
+    'auth.status': () => ({
+      state: state(), shopName: getSetting(db, 'business_name'),
+      lastBackup: getSetting(db, 'last_backup_date'), backupWarning: getSetting(db, 'backup_warning')
+    }),
+    'auth.unlock': ({ password }) => { checkPassword(db, password); unlocked = true; return null },
+    'auth.recover': ({ code, next }) => {
+      const recoveryCode = recover(db, code, next)
+      unlocked = true
+      return { recoveryCode }
+    },
+    'auth.changePassword': ({ current, next }) => { changePassword(db, current, next); return null },
+    'auth.newRecoveryCode': ({ password }) => ({ recoveryCode: replaceRecoveryCode(db, password) }),
+    'setup.complete': ({ settings, password }) => {
+      assertBackupFolders(folders(settings), appData)
+      const recoveryCode = write(db, () => {
+        saveSettings(db, settings)
+        return setPassword(db, password)
+      })
+      unlocked = true
+      return { recoveryCode }
+    },
+    'settings.get': () => readSettings(db),
+    'settings.save': (s) => {
+      // An unplugged USB drive must not stop other settings being saved
+      const old = folders(readSettings(db))
+      if (folders(s).some((f, i) => f !== old[i])) assertBackupFolders(folders(s), appData)
+      saveSettings(db, s)
+      return null
+    },
+    'backup.now': () => ({ warning: backupNow().warning }),
+    'backup.list': ({ folder }) => listBackups(folder ? [folder] : folders(readSettings(db))),
+    'backup.restore': ({ path }) => { restore(path); return null },
+    'dialog.folder': () => dialogs.folder(),
+    'dialog.backupFile': () => dialogs.backupFile()
+  }
+
+  return {
+    async call<C extends Channel>(channel: C, raw?: unknown): Promise<Reply<Outputs[C]>> {
+      try {
+        if (channel !== 'auth.status' && !ALLOWED[state()].includes(channel)) throw new DomainError('NOT_ALLOWED')
+        const input = inputs[channel].parse(raw)
+        return { ok: true, data: await (handlers[channel] as (i: unknown) => Outputs[C])(input) }
+      } catch (e) {
+        if (e instanceof DomainError) return { ok: false, code: e.code, message: e.message }
+        if (e instanceof z.ZodError) return { ok: false, code: 'INVALID_INPUT', message: e.issues[0]?.message ?? 'Check the values' }
+        onError(e)
+        return { ok: false, code: 'UNEXPECTED', message: 'Something went wrong. The details are in the log file.' }
+      }
+    },
+    /** Once a day, and when the app closes. */
+    autoBackup(onClose = false) {
+      if (!hasPassword(db)) return
+      if (!onClose && getSetting(db, 'last_backup_date') === businessDate()) return
+      try {
+        backupNow()
+      } catch (e) {
+        onError(e)
+      }
+    },
+    close() {
+      this.autoBackup(true)
+      db.close()
+    }
+  }
+}

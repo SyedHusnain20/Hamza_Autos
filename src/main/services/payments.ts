@@ -1,0 +1,59 @@
+import type { Database } from 'better-sqlite3'
+import type { z } from 'zod'
+import { DomainError } from '../../shared/errors'
+import { paymentInput, voidInput } from '../../shared/schemas/documents'
+import { audit, nextDocNo, one, run, sum, write } from './db'
+
+/** Inserts a payment. Callers must already be inside write(). */
+export function insertPayment(db: Database, p: z.output<typeof paymentInput>): number {
+  const customer = p.partyType === 'customer' ? p.partyId : null
+  const supplier = p.partyType === 'supplier' ? p.partyId : null
+  return run(db, `INSERT INTO payments (doc_no, direction, customer_id, supplier_id, amount_paisa, method, business_date, sale_id, purchase_id, note, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`, nextDocNo(db, p.direction === 'in' ? 'paymentIn' : 'paymentOut'), p.direction,
+    customer, supplier, p.amountPaisa, p.method, p.businessDate, p.saleId ?? null, p.purchaseId ?? null, p.note ?? null, Date.now())
+}
+
+const isWalkIn = (db: Database, id: number) =>
+  one<{ w: number }>(db, 'SELECT is_walk_in w FROM customers WHERE id = ?', id).w === 1
+
+/** Marks a document voided. Callers must already be inside write(). */
+export function markVoided(db: Database, table: string, id: number, reason: string) {
+  run(db, `UPDATE ${table} SET status = 'voided', voided_at = ?, void_reason = ? WHERE id = ?`, Date.now(), reason, id)
+  audit(db, 'void', table, id, reason)
+}
+
+export function assertPosted(db: Database, table: string, id: number) {
+  if (one<{ status: string }>(db, `SELECT status FROM ${table} WHERE id = ?`, id).status === 'voided') throw new DomainError('ALREADY_VOIDED')
+}
+
+/** Money still held against a sale (received less refunded) or a purchase (paid less refunded). */
+export const netPaid = (db: Database, column: 'sale_id' | 'purchase_id', id: number) =>
+  sum(db, `SELECT sum(CASE direction WHEN ? THEN amount_paisa ELSE -amount_paisa END) FROM payments
+    WHERE ${column} = ? AND status = 'posted'`, column === 'sale_id' ? 'in' : 'out', id)
+
+export function createPayment(db: Database, input: z.input<typeof paymentInput>): number {
+  const p = paymentInput.parse(input)
+  return write(db, () => {
+    // Walk-in has no khata; its money moves only with a sale or a return
+    if (p.partyType === 'customer' && isWalkIn(db, p.partyId)) throw new DomainError('WALK_IN_NO_PAYMENT')
+    if (p.saleId !== undefined) {
+      const s = one<{ c: number; status: string }>(db, 'SELECT customer_id c, status FROM sales WHERE id = ?', p.saleId)
+      if (p.partyType !== 'customer' || s.c !== p.partyId || s.status !== 'posted') throw new DomainError('LINK_MISMATCH')
+    }
+    if (p.purchaseId !== undefined) {
+      const s = one<{ s: number; status: string }>(db, 'SELECT supplier_id s, status FROM purchases WHERE id = ?', p.purchaseId)
+      if (p.partyType !== 'supplier' || s.s !== p.partyId || s.status !== 'posted') throw new DomainError('LINK_MISMATCH')
+    }
+    return insertPayment(db, p)
+  })
+}
+
+export function voidPayment(db: Database, input: z.input<typeof voidInput>): void {
+  const { id, reason } = voidInput.parse(input)
+  write(db, () => {
+    const p = one<{ status: string; c: number | null }>(db, 'SELECT status, customer_id c FROM payments WHERE id = ?', id)
+    if (p.status === 'voided') throw new DomainError('ALREADY_VOIDED')
+    if (p.c !== null && isWalkIn(db, p.c)) throw new DomainError('WALK_IN_NO_PAYMENT')
+    markVoided(db, 'payments', id, reason)
+  })
+}

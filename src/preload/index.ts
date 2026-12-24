@@ -1,4 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api } from '../shared/ipc'
-const api: Api = { ping: () => ipcRenderer.invoke('system.ping', {}) }
-contextBridge.exposeInMainWorld('api', api)
+import { CHANNELS, type Channel } from '../shared/channels'
+
+contextBridge.exposeInMainWorld('api', {
+  call: (channel: Channel, input?: unknown) => CHANNELS.includes(channel)
+    ? ipcRenderer.invoke(channel, input)
+    : Promise.reject(new Error('Unknown command'))
+})

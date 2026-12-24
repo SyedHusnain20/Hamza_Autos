@@ -135,6 +135,8 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-34 | No customer credit-limit warning in version 1 | DECIDED |
 | D-35 | Bill numbers are `SL-000001` onwards, with no yearly reset | ASSUMED |
 | D-36 | Shop is not sales-tax registered yet, so no tax or FBR invoicing in version 1 | DECIDED |
+| D-37 | No cost correction line on purchase void or return; section 4.2 applies as written | DECIDED |
+| D-38 | Sale return void refused if stock would go negative; sale void needs returns voided first, then refund or advance (walk-in refund); adjustments can be voided | DECIDED |
 
 ---
 
@@ -1035,7 +1037,7 @@ Still open:
 
 1. **Opening cash, bank and wallet:** not known yet. Enter at go-live in the first-run wizard.
 2. **Laptop and printer:** not bought yet. Keep the 4 GB design target; record the model and printer once bought.
-3. **Cost correction on purchase void or return:** when the exact value cannot be removed, show the difference in profit and loss. Needs developer approval before Phase 3.
+3. **Cost correction on purchase void or return:** closed, no correction line (D-37).
 4. **Sample data, register photos, bill and scope approval:** pending from the shopkeeper.
 
 ---
