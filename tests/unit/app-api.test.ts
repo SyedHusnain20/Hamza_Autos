@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAppApi } from '../../src/main/app-api'
 import { filesToDelete } from '../../src/main/services/backup'
-import { businessDate } from '../../src/shared/time'
 
 const dir = () => mkdtempSync(join(tmpdir(), 'apk-'))
 const dialogs = { folder: async () => null, backupFile: async () => null }
@@ -47,8 +46,9 @@ test('backup and restore bring back the earlier data', async () => {
   const s = setup()
   await s.api.call('setup.complete', { settings: s.settings, password: 'secret1' })
   expect(await s.api.call('backup.now')).toMatchObject({ data: { warning: '' } })
-  const backup = join(s.usb, `khata-${businessDate()}.db`)
-  // Keep the copy outside the folder, so today's later backup cannot overwrite it
+  const { readdirSync } = await import('node:fs')
+  const backup = join(s.usb, readdirSync(s.usb)[0]!)
+  // A copy under another name, as if picked with the file dialog
   const kept = join(dir(), 'kept.db')
   const { copyFileSync } = await import('node:fs')
   copyFileSync(backup, kept)

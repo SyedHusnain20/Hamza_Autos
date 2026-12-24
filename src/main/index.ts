@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
 import { join } from 'node:path'
 import log from 'electron-log/main'
 import { createAppApi, type Dialogs } from './app-api'
+import { printer } from './printer'
 import { CHANNELS } from '../shared/channels'
 
 function createWindow() {
@@ -38,7 +39,7 @@ else {
       { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_d, done) => done({ cancel: true }))
     let api: ReturnType<typeof createAppApi>
     try {
-      api = createAppApi(join(app.getPath('userData'), 'khata.db'), dialogs, (e) => log.error(e))
+      api = createAppApi(join(app.getPath('userData'), 'khata.db'), dialogs, (e) => log.error(e), printer)
     } catch (error) {
       log.error('Database start-up failed', error)
       dialog.showErrorBox('Auto Parts Khata', 'The database could not be opened. Your data has not been changed.')

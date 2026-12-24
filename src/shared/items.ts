@@ -11,7 +11,7 @@ export interface ItemFilter {
 export interface ItemRow {
   id: number; name: string; company: string; code: string; description: string; warehouses: string
   qty: number; avgPaisa: number; valuePaisa: number; reorderLevel: number | null
-  archived: boolean; missingCost: boolean
+  archived: boolean; missingCost: boolean; lastSoldPaisa: number | null
 }
 export interface ItemDetail {
   id: number; nameId: number; name: string; companyId: number; company: string; code: string

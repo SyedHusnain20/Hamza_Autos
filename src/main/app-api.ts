@@ -14,10 +14,20 @@ import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem 
 import { archiveMaster, createItem, createMaster, createParty, listMasters, renameMaster } from './services/masters'
 import { statement } from './services/ledger'
 import { createPurchase, getPurchase, listPurchases, voidPurchase } from './services/purchases'
-import { archiveSupplier, getSupplier, listSuppliers, updateSupplier } from './services/suppliers'
+import { createAdjustment } from './services/adjustments'
+import { billHtml } from './services/bill'
+import { archiveParty, assertNotWalkIn, getParty, listParties, updateParty } from './services/parties'
+import { costLines, createSale, getSale, listSales, voidSale } from './services/sales'
 import { getSetting, readSettings, saveSettings, setSetting } from './services/settings'
 
 export interface Dialogs { folder: () => Promise<string | null>; backupFile: () => Promise<string | null> }
+/** Printing needs Electron, so it is passed in like the dialogs. */
+export interface Printer {
+  print: (html: string) => Promise<void>
+  pdf: (html: string, name: string) => Promise<string | null>
+  png: (html: string) => Promise<void>
+}
+const unavailable = async (): Promise<never> => { throw new DomainError('PRINT_FAILED', 'Printing is not available') }
 type State = Status['state']
 type Handlers = { [C in Channel]: (input: z.output<(typeof inputs)[C]>) => Outputs[C] | Promise<Outputs[C]> }
 
@@ -29,7 +39,8 @@ const ALLOWED: Record<State, readonly Channel[]> = {
 }
 
 /** Everything the screens can ask for. Has no Electron imports, so tests can run it directly. */
-export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unknown) => void = () => {}) {
+export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unknown) => void = () => {},
+  printer: Printer = { print: unavailable, pdf: unavailable, png: unavailable }) {
   const appData = dirname(dbFile)
   const open = () => {
     const db = openDatabase(dbFile)
@@ -47,9 +58,8 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
   const folders = (s: Settings) => [s.backupFolder, s.backupFolder2]
 
   function backupNow() {
-    const today = businessDate()
-    const result = backupTo(db, folders(readSettings(db)), today)
-    if (result.done > 0) setSetting(db, 'last_backup_date', today)
+    const result = backupTo(db, folders(readSettings(db)))
+    if (result.done > 0) setSetting(db, 'last_backup_date', businessDate())
     setSetting(db, 'backup_warning', result.warning)
     return result
   }
@@ -74,6 +84,8 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     }
     unlocked = false // the restored data has its own password
   }
+
+  const bill = (id: number) => billHtml(getSale(db, id), readSettings(db))
 
   const handlers: Handlers = {
     'auth.status': () => ({
@@ -121,16 +133,31 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'items.archive': ({ id, archived }) => { archiveItem(db, id, archived); return null },
     'items.delete': ({ id }) => { deleteItem(db, id); return null },
     'items.movements': ({ id }) => itemMovements(db, id),
-    'suppliers.list': ({ archived }) => listSuppliers(db, archived),
-    'suppliers.get': ({ id }) => getSupplier(db, id),
+    'suppliers.list': ({ archived }) => listParties(db, 'supplier', archived),
+    'suppliers.get': ({ id }) => getParty(db, 'supplier', id),
     'suppliers.create': (p) => ({ id: createParty(db, 'suppliers', p) }),
-    'suppliers.update': (p) => { updateSupplier(db, p); return null },
-    'suppliers.archive': ({ id, archived }) => { archiveSupplier(db, id, archived); return null },
+    'suppliers.update': (p) => { updateParty(db, 'supplier', p); return null },
+    'suppliers.archive': ({ id, archived }) => { archiveParty(db, 'supplier', id, archived); return null },
     'suppliers.statement': ({ id }) => statement(db, 'supplier', id),
     'purchases.list': (filter) => listPurchases(db, filter),
     'purchases.get': ({ id }) => getPurchase(db, id),
     'purchases.create': (p) => ({ id: createPurchase(db, p) }),
-    'purchases.void': (p) => { voidPurchase(db, p); return null }
+    'purchases.void': (p) => { voidPurchase(db, p); return null },
+    'customers.list': ({ archived }) => listParties(db, 'customer', archived),
+    'customers.get': ({ id }) => getParty(db, 'customer', id),
+    'customers.create': (p) => ({ id: createParty(db, 'customers', p) }),
+    'customers.update': (p) => { updateParty(db, 'customer', p); return null },
+    'customers.archive': ({ id, archived }) => { archiveParty(db, 'customer', id, archived); return null },
+    'customers.statement': ({ id }) => { assertNotWalkIn(db, 'customer', id); return statement(db, 'customer', id) },
+    'sales.list': (filter) => listSales(db, filter),
+    'sales.get': ({ id }) => getSale(db, id),
+    'sales.preview': ({ lines }) => costLines(db, lines).map((l) => l.cost),
+    'sales.create': (p) => ({ id: createSale(db, p) }),
+    'sales.void': (p) => { voidSale(db, p); return null },
+    'adjustments.create': (p) => ({ id: createAdjustment(db, p) }),
+    'bills.print': async ({ id }) => { await printer.print(bill(id)); return null },
+    'bills.pdf': ({ id }) => printer.pdf(bill(id), `${getSale(db, id).docNo}.pdf`),
+    'bills.png': async ({ id }) => { await printer.png(bill(id)); return null }
   }
 
   return {

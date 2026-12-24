@@ -1,45 +1,50 @@
-# Auto Parts Khata: Phase 6 (Suppliers and Purchases)
+# Auto Parts Khata: Phase 7 (Customers and Sales)
 
-## Changes in Phase 6
+## Changes in Phase 7
 
 **What was built**
-- **Suppliers:** add, edit, archive, opening balance, and a khata with a running balance.
-- **Purchases:** choose a supplier, add items by typing, enter quantity and cost, pay part or all now.
-- **New supplier** and **New item** buttons inside the purchase, so you do not lose what you typed.
-- Purchase list (search, dates, supplier), purchase view, and **Void** with a reason.
+- **Customers:** add, edit, archive, opening balance, khata with running balance. Customers with a balance and no activity for 30 days are grouped under "Inactive, balance due".
+- **Sales:** item search (stock and last sold price), live cost and profit, below-cost warning, bill discount, amount received, walk-in pays in full.
+- **Out of stock:** "Add purchase" and "Fix stock" buttons without losing the half-entered sale.
+- **Fix stock:** also on the Items screen.
+- **Bill:** Print A4, Save PDF, Copy as picture. No cost or profit on it.
+- Sales list, sale view and void.
 
-**Files added**
-- `src/main/services/suppliers.ts`, `src/shared/purchases.ts`
-- `src/renderer/screens/purchases/`: `PurchasesScreen`, `PurchaseForm`, `PurchaseView`, `ItemPicker`, `SuppliersScreen`, `SupplierForm`, `common` (`.tsx`)
-- `tests/unit/purchases.test.ts`, `tests/e2e/purchases.spec.ts`, `docs/phase-6-notes.md`
+**Your decisions**
+- 4b: voiding an overpaid sale gives back only the bill amount.
+- 5b: new Fix stock reason "Opening entry mistake". It does not touch profit.
+- 6: a reprinted bill shows the previous balance from the day it was made.
+- 7: discount on the whole bill only; cheques are recorded as cash or bank.
+- 8: backup names include the time, so no backup replaces another. All copies of the latest 30 backup days are kept, plus the last one of each older month.
+- 1, 2, 3 were already built this way.
 
-**Files changed**
-- `src/main/`: `app-api.ts`, `services/purchases.ts`, `services/ledger.ts`
-- `src/shared/`: `channels.ts`, `errors.ts`, `ipc.ts`, `schemas/documents.ts`
-- `src/renderer/`: `ui.tsx`, `screens/Shell.tsx`, `screens/items/ItemForm.tsx`
-
-**Files deleted:** none. **New packages:** none. **Database migrations:** none.
-
-**Fixes**
-- A payment saved with a purchase can no longer appear before it in the khata.
-- Pressing save twice quickly cannot save the same entry twice.
+**Files added:** `migrations/0004_sales_screen.sql`, `printer.ts`, `services/bill.ts`, `services/parties.ts`, `shared/parties.ts`, `shared/sales.ts`, `screens/sales/`, `screens/parties/`, `screens/items/FixStock.tsx`, `tests/unit/sales.test.ts`, `tests/e2e/sales.spec.ts`, `docs/phase-7-notes.md`
+**Files deleted:** `src/main/services/suppliers.ts`, `screens/purchases/SupplierForm.tsx`, `screens/purchases/SuppliersScreen.tsx` (replaced by the shared customer and supplier screens)
+**New packages:** none
+**Database migration:** 0004. It runs on first start and first writes `khata.db.before-v4.bak`. After that, the Phase 6 app cannot open the data.
 
 **Choices I made (tell me if any is wrong)**
-- "Paid now" cannot be more than the purchase total.
-- A supplier with a balance cannot be archived.
-- The opening balance can be edited, and the change is recorded.
-- A cost of 0 asks for confirmation.
-
-**Still unconfirmed:** voiding a paid purchase asks "money given back" or "kept as advance". Confirm this before real use.
+- "Previous balance" is the balance at the moment of saving, even for a back-dated sale.
+- A sale dated other than today asks for confirmation.
+- "Opening entry mistake" uses the opening cost, and cannot remove more than was entered as opening stock. It fixes quantity only, not a wrong cost.
+- Archived items cannot get stock through Fix stock. A void that returns stock or a balance restores the archived record.
+- The supplier and customer lists now show the most recent activity first.
 
 **Not finished**
-- A4 purchase voucher (optional).
-- Leaving the screen loses a half-entered purchase. A warning comes in Phase 12.
-- Purchase returns (Phase 10).
+- Leaving the Sales screen loses a half-entered sale (warning comes in Phase 12).
+- Sale returns screen (Phase 10), payments screen (Phase 8).
 
 ## How to run the app
 
-Close the old app, extract the zip into a new folder, then in PowerShell inside it:
+Close the app first. Your data stays in the Windows app data folder.
+
+If you copy the zip over your Git folder, delete the three old files too:
+
+```powershell
+git rm src/main/services/suppliers.ts src/renderer/screens/purchases/SupplierForm.tsx src/renderer/screens/purchases/SuppliersScreen.tsx
+```
+
+Then:
 
 ```powershell
 npm ci
@@ -47,41 +52,44 @@ npm run setup
 npm run dev
 ```
 
-Your data stays, because it is kept in the Windows app data folder. If the project is a Git repository, copy these files over it instead. **Purchases** and **Suppliers** in the sidebar now open real screens.
+**Sales** and **Customers** in the sidebar now open real screens.
 
 ## How to test the app
 
 ```powershell
-npm test            # 43 tests pass
+npm test            # 55 tests pass
 npm run typecheck
 npm run lint
 npm run build
-npm run test:e2e    # 3 tests pass (run after build)
+npm run test:e2e    # 4 tests pass (run after build)
 ```
 
 Use made-up data.
 
 | # | Do this | Expected |
 |---|---|---|
-| 1 | Purchases, New purchase, New supplier "Test Traders". | It is selected in the purchase. |
-| 2 | Add an item (or New item). Quantity 10, cost 1200, paid now 4000, Ctrl+Enter. | Number PU-000001, total 12,000, paid 4,000. |
-| 3 | Open Items. | Stock is up by 10. |
-| 4 | Suppliers, open Test Traders. | Purchase +12,000, Paid -4,000, "We owe Rs. 8,000". |
-| 5 | Try paid now higher than the total. | Refused. |
-| 6 | Void PU-000001 and choose "keeps it as our advance". | Marked VOID, stock back down, "Advance with supplier Rs. 4,000". |
-| 7 | Make another purchase and void it with "gave the money back". | The khata shows a refund received; the balance does not change from step 6. |
-| 8 | Search purchases by item code, then by date. | The matching entries show. |
+| 1 | Customers, new "Ali", opening balance 5,000. | "Owes us Rs. 5,000". |
+| 2 | Sales, New sale, Ali, add an item costing 100: quantity 2, price 1,000, received 4,000. | Extra 2,000 goes against the old balance; after saving he owes 3,000. |
+| 3 | Print A4, Save PDF, Copy as picture (paste into WhatsApp Web). | Previous 5,000, This bill 2,000, Paid 4,000, New 3,000. No cost or profit. |
+| 4 | Void it, "Give back Rs. 2,000". | Marked VOID, stock back, Ali owes 3,000. |
+| 5 | Type a price below cost. | Line turns red, "Below cost". Saving is still allowed. |
+| 6 | Add an item with 0 stock. | "Out of stock" with Add purchase and Fix stock. |
+| 7 | Walk-in sale. | No received box; paid in full. |
+| 8 | New item with 100 pieces at 100. Fix stock: remove 90, "Opening entry mistake". | 10 left, value 1,000. |
+| 9 | Settings, Back up now twice. | Two entries with times. |
+| 10 | Make a bill with 40 or more lines and save as PDF. | Shop header repeats on page 2. |
 
 ## Commit message
 
 ```
-feat(purchases): add suppliers and purchase entry
+feat(sales): add customers, sales entry and A4 bill
 
-- add supplier list, form, archive and khata
-- add purchase entry with item search and quick add
-- add purchase list, detail view and void
-- refuse overpayment and purchases into archived records
-- list a payment after its document in statements
-- block a second save while one is running
-- add unit and end-to-end tests
+- add customer list, form and khata
+- add sale entry with live cost, profit and stock guard
+- add bill print, PDF and picture copy
+- refund only the bill amount when voiding an overpaid sale
+- add fix stock dialog and opening entry mistake reason
+- keep the previous balance shown on each bill
+- add time to backup file names
+- add migration 0004 and tests
 ```

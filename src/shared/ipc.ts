@@ -2,8 +2,10 @@ import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
 import type { ItemDetail, ItemMovement, ItemRow, Master } from './items'
-import type { PurchaseDetail, PurchaseRow, Statement, SupplierDetail, SupplierRow } from './purchases'
-import { documentVoidInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, purchaseInput } from './schemas/documents'
+import type { PartyDetail, PartyRow } from './parties'
+import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
+import type { SaleDetail, SaleRow } from './sales'
+import { adjustmentInput, documentVoidInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, purchaseInput, saleInput, salePreviewInput } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
@@ -59,7 +61,22 @@ export const inputs = {
   'purchases.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), supplierId: id.optional(), text: z.string().max(100) }),
   'purchases.get': z.strictObject({ id }),
   'purchases.create': purchaseInput,
-  'purchases.void': documentVoidInput
+  'purchases.void': documentVoidInput,
+  'customers.list': z.strictObject({ archived: z.boolean() }),
+  'customers.get': z.strictObject({ id }),
+  'customers.create': partyInput,
+  'customers.update': partyUpdate,
+  'customers.archive': z.strictObject({ id, archived: z.boolean() }),
+  'customers.statement': z.strictObject({ id }),
+  'sales.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), customerId: id.optional(), text: z.string().max(100) }),
+  'sales.get': z.strictObject({ id }),
+  'sales.preview': salePreviewInput,
+  'sales.create': saleInput,
+  'sales.void': documentVoidInput,
+  'adjustments.create': adjustmentInput,
+  'bills.print': z.strictObject({ id }),
+  'bills.pdf': z.strictObject({ id }),
+  'bills.png': z.strictObject({ id })
 } satisfies Record<Channel, z.ZodType>
 
 export type Settings = z.infer<typeof settingsInput>
@@ -91,8 +108,8 @@ export interface Outputs {
   'items.archive': null
   'items.delete': null
   'items.movements': ItemMovement[]
-  'suppliers.list': SupplierRow[]
-  'suppliers.get': SupplierDetail
+  'suppliers.list': PartyRow[]
+  'suppliers.get': PartyDetail
   'suppliers.create': { id: number }
   'suppliers.update': null
   'suppliers.archive': null
@@ -101,6 +118,21 @@ export interface Outputs {
   'purchases.get': PurchaseDetail
   'purchases.create': { id: number }
   'purchases.void': null
+  'customers.list': PartyRow[]
+  'customers.get': PartyDetail
+  'customers.create': { id: number }
+  'customers.update': null
+  'customers.archive': null
+  'customers.statement': Statement
+  'sales.list': SaleRow[]
+  'sales.get': SaleDetail
+  'sales.preview': (number | null)[]
+  'sales.create': { id: number }
+  'sales.void': null
+  'adjustments.create': { id: number }
+  'bills.print': null
+  'bills.pdf': string | null
+  'bills.png': null
 }
 
 export type Reply<T> = { ok: true; data: T } | { ok: false; code: ErrorCode | 'UNEXPECTED'; message: string }

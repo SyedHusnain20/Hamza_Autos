@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { statement } from '../../src/main/services/ledger'
 import { createPurchase, getPurchase, listPurchases, voidPurchase } from '../../src/main/services/purchases'
-import { archiveSupplier, getSupplier, listSuppliers, updateSupplier } from '../../src/main/services/suppliers'
+import { archiveParty, getParty, listParties, updateParty } from '../../src/main/services/parties'
 import { verifyData } from '../../src/main/services/verify'
 import { D, rs, shop } from '../helpers/shop'
 
@@ -18,11 +18,11 @@ function bought(paid: number) {
 test('buy 12,000 paying 4,000: the khata shows the purchase, then the payment, and 8,000 due', () => {
   const s = bought(4000)
   expect(statement(s.db, 'supplier', s.supplier).rows.map((r) => [r.docNo.slice(0, 2), r.balance])).toEqual([['PU', rs(12000)], ['PV', rs(8000)]])
-  expect(listSuppliers(s.db, false)[0]?.balancePaisa).toBe(rs(8000))
+  expect(listParties(s.db, 'supplier', false)[0]?.balancePaisa).toBe(rs(8000))
   expect(getPurchase(s.db, s.id)).toMatchObject({ paidPaisa: rs(4000), totalPaisa: rs(12000), voided: false, lines: [{ qty: 10 }] })
   expect(listPurchases(s.db, { text: 'inv-7 nsk' })).toHaveLength(1)
   expect(listPurchases(s.db, { text: '', from: '2027-01-01' })).toHaveLength(0)
-  expect(() => archiveSupplier(s.db, s.supplier, true)).toThrow('PARTY_HAS_BALANCE')
+  expect(() => archiveParty(s.db, 'supplier', s.supplier, true)).toThrow('PARTY_HAS_BALANCE')
 })
 
 test('void asks about money already paid; refund and advance give different balances', () => {
@@ -30,7 +30,7 @@ test('void asks about money already paid; refund and advance give different bala
     const s = bought(4000)
     expect(() => voidPurchase(s.db, { id: s.id, reason: 'mistake' })).toThrow('Choose')
     voidPurchase(s.db, { id: s.id, reason: 'mistake', payment })
-    expect(getSupplier(s.db, s.supplier).balancePaisa).toBe(rs(balance))
+    expect(getParty(s.db, 'supplier', s.supplier).balancePaisa).toBe(rs(balance))
     expect(s.stock(s.itemId)).toEqual({ q: 0, v: 0 })
     expect(verifyData(s.db)).toEqual([])
   }
@@ -50,14 +50,14 @@ test('paying more than the total and buying into archived records are refused, a
 
 test('voiding brings an archived supplier back when a balance appears', () => {
   const s = bought(12000)
-  archiveSupplier(s.db, s.supplier, true)
+  archiveParty(s.db, 'supplier', s.supplier, true)
   voidPurchase(s.db, { id: s.id, reason: 'mistake', payment: 'keep' })
-  expect(getSupplier(s.db, s.supplier)).toMatchObject({ archived: false, balancePaisa: rs(-12000) })
+  expect(getParty(s.db, 'supplier', s.supplier)).toMatchObject({ archived: false, balancePaisa: rs(-12000) })
 })
 
 test('a change to an opening balance is recorded', () => {
   const s = shop()
-  updateSupplier(s.db, { id: s.supplier, name: 'Karachi Traders', openingBalancePaisa: rs(500) })
-  expect(getSupplier(s.db, s.supplier).balancePaisa).toBe(rs(500))
+  updateParty(s.db, 'supplier', { id: s.supplier, name: 'Karachi Traders', openingBalancePaisa: rs(500) })
+  expect(getParty(s.db, 'supplier', s.supplier).balancePaisa).toBe(rs(500))
   expect(s.db.prepare("SELECT details FROM audit_log WHERE action = 'opening_balance'").pluck().all()).toEqual(['0 -> 50000'])
 })

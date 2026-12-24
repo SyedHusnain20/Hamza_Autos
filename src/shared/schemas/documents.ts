@@ -53,12 +53,15 @@ export const saleReturnInput = z.strictObject({
 })
 export const adjustmentInput = z.strictObject({
   itemId: id, qtyDelta: z.int().min(-100_000).max(100_000).refine((n) => n !== 0),
-  reason: z.enum(['count_correction', 'damaged', 'lost', 'other']),
+  reason: z.enum(['count_correction', 'damaged', 'lost', 'other', 'opening_mistake']),
   unitCostPaisa: money.optional(), businessDate: date, note
 })
 export const expenseInput = z.strictObject({
   categoryId: id, amountPaisa: money.min(1), method, businessDate: date, note
 })
+/** What the sale screen asks for while a bill is being typed. */
+export const salePreviewInput = z.strictObject({ lines: z.array(z.strictObject({ itemId: id, qty })).max(200) })
+
 export const voidInput = z.strictObject({ id, reason })
 
 /** For sales and purchases that have money against them: the user chooses what happens to it. */

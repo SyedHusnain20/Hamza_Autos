@@ -45,7 +45,7 @@ test('invariants hold after random sequences', () => {
           case 'sell':
             createSale(db, { customerId: o.walkIn ? WALK_IN : s.customer, businessDate: D,
               lines: [{ itemId, qty: o.qty, unitPricePaisa: o.price }], discountPaisa: sub - total,
-              receivedPaisa: o.walkIn || o.paid ? total : 0 })
+              receivedPaisa: o.walkIn ? total : o.paid ? total + (o.up ? o.price : 0) : 0 })
             break
           case 'adjust':
             createAdjustment(db, { itemId, qtyDelta: o.up ? o.qty : -o.qty, reason: 'other',

@@ -15,9 +15,9 @@ const compare = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).
 
 export const EMPTY_FILTER: ItemFilter = { text: '', warehouseIds: [], stock: 'all', archived: false }
 
-export function ItemList({ filter, setFilter, onNew, onOpen, onHistory }: {
+export function ItemList({ filter, setFilter, onNew, onOpen, onHistory, onFix }: {
   filter: ItemFilter; setFilter: (f: ItemFilter) => void
-  onNew: () => void; onOpen: (mode: 'edit' | 'copy', id: number) => void; onHistory: (row: ItemRow) => void
+  onNew: () => void; onOpen: (mode: 'edit' | 'copy', id: number) => void; onHistory: (row: ItemRow) => void; onFix: (id: number) => void
 }) {
   const [rows, setRows] = useState<ItemRow[]>([])
   const [lists, setLists] = useState<{ names: Master[]; companies: Master[]; houses: Master[] }>({ names: [], companies: [], houses: [] })
@@ -112,6 +112,7 @@ export function ItemList({ filter, setFilter, onNew, onOpen, onHistory }: {
             <Button plain onClick={() => onOpen('edit', row.id)}>Edit</Button>
             <Button plain onClick={() => onOpen('copy', row.id)}>Duplicate</Button>
             <Button plain onClick={() => onHistory(row)}>History</Button>
+            <Button plain onClick={() => onFix(row.id)}>Fix stock</Button>
             <Button plain onClick={() => void act(() => call('items.archive', { id: row.id, archived: !row.archived }), row.archived ? 'Item restored' : 'Item archived')}>
               {row.archived ? 'Restore' : 'Archive'}
             </Button>

@@ -1,8 +1,3 @@
-export interface SupplierRow { id: number; name: string; phone: string; balancePaisa: number; archived: boolean }
-export interface SupplierDetail {
-  id: number; name: string; phone: string; address: string; note: string
-  openingBalancePaisa: number; balancePaisa: number; archived: boolean
-}
 export interface Statement { opening: number; closing: number; rows: { date: string; docNo: string; amount: number; balance: number }[] }
 export interface PurchaseFilter { from?: string | undefined; to?: string | undefined; supplierId?: number | undefined; text: string }
 export interface PurchaseRow {

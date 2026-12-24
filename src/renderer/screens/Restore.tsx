@@ -27,7 +27,7 @@ export function Restore({ folder, refresh = 0, onRestored }: { folder?: string; 
       <ul className="max-h-56 overflow-auto">
         {files.map((f) => (
           <li key={f.path} className="flex items-center justify-between gap-3 border-b border-rule py-2">
-            <span>{f.name.slice(6, 16)} <span className="text-sm">in {f.folder}</span></span>
+            <span>{f.name.slice(6, 16)}{f.name[16] === '_' && ` ${f.name.slice(17, 19)}:${f.name.slice(19, 21)}`} <span className="text-sm">in {f.folder}</span></span>
             <Button plain onClick={() => setChosen(f.path)}>Restore</Button>
           </li>
         ))}

@@ -43,9 +43,14 @@ test('first run, lock on relaunch, recovery, backup and restore', async () => {
 
   await page.getByLabel('Go to screen').fill('sett')
   await page.getByLabel('Go to screen').press('Enter')
+  // Each backup is a new file, so wait until the one made now is in the list
+  const restores = page.getByRole('button', { name: 'Restore', exact: true })
+  await expect(restores.first()).toBeVisible()
+  const before = await restores.count()
   await page.getByRole('button', { name: 'Back up now' }).click()
   await expect(page.getByText('Backup saved')).toBeVisible()
-  await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
+  await expect(restores).toHaveCount(before + 1)
+  await restores.first().click()
   await page.getByRole('button', { name: 'Replace data' }).click()
   await password(page, 'Password', 'secret2')
   await page.getByRole('button', { name: 'Open' }).click()

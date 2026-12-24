@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ItemRow } from '../../../shared/items'
 import { call, useAction } from '../../ui'
+import { FixStock } from './FixStock'
 import { History } from './History'
 import { ItemForm, type FormMode } from './ItemForm'
 import { EMPTY_FILTER, ItemList } from './ItemList'
@@ -13,11 +14,13 @@ export function ItemsScreen() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('items')
   const [form, setForm] = useState<FormMode>()
   const [history, setHistory] = useState<ItemRow>()
+  const [fixing, setFixing] = useState<number>()
   const [filter, setFilter] = useState(EMPTY_FILTER) // kept while a form or history is open
   const { run } = useAction()
 
   if (form) return <ItemForm start={form} onClose={() => setForm(undefined)} />
   if (history) return <History item={history} onClose={() => setHistory(undefined)} />
+  if (fixing) return <FixStock itemId={fixing} onDone={() => setFixing(undefined)} onCancel={() => setFixing(undefined)} />
   return (
     <div className="space-y-4">
       <div role="tablist" className="flex gap-4 border-b border-rule">
@@ -27,7 +30,7 @@ export function ItemsScreen() {
         ))}
       </div>
       {tab === 'items' ? (
-        <ItemList filter={filter} setFilter={setFilter} onNew={() => setForm({ mode: 'new' })} onHistory={setHistory}
+        <ItemList filter={filter} setFilter={setFilter} onNew={() => setForm({ mode: 'new' })} onHistory={setHistory} onFix={setFixing}
           onOpen={(mode, id) => void run(async () => setForm({ mode, item: await call('items.get', { id }) }))} />
       ) : <Masters key={tab} kind={tab} label={SINGULAR[tab]} />}
     </div>

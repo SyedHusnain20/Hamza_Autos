@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { ItemRow } from '../../../shared/items'
+import { formatMoney } from '../../../shared/money'
 import { call, useToast } from '../../ui'
 import { INPUT } from './common'
 
-export function ItemPicker({ inputRef, onPick }: { inputRef: RefObject<HTMLInputElement | null>; onPick: (item: ItemRow) => void }) {
+export function ItemPicker({ inputRef, onPick, selling }: {
+  inputRef: RefObject<HTMLInputElement | null>; onPick: (item: ItemRow) => void
+  /** Also show the last selling price and mark empty items. */
+  selling?: boolean
+}) {
   const [text, setText] = useState('')
   const [found, setFound] = useState<ItemRow[]>([])
   const [at, setAt] = useState(0)
@@ -37,7 +42,10 @@ export function ItemPicker({ inputRef, onPick }: { inputRef: RefObject<HTMLInput
               <button type="button" tabIndex={-1} onClick={() => pick(r)}
                 className={`flex w-full gap-3 px-3 py-1.5 text-left ${i === at ? 'bg-rule' : ''}`}>
                 <span className="grow">{r.name} - {r.company} - {r.code} <span className="text-sm">{r.description}</span></span>
-                <span className="text-sm">{r.warehouses} · {r.qty} in stock</span>
+                <span className="text-sm">
+                  {r.warehouses} · {selling && r.qty === 0 ? <b className="text-cover">Out of stock</b> : `${r.qty} in stock`}
+                  {selling && r.lastSoldPaisa !== null && ` · last sold ${formatMoney(r.lastSoldPaisa)}`}
+                </span>
               </button>
             </li>
           ))}

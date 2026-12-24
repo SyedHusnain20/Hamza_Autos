@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { PartyRow } from '../../../shared/parties'
 import { formatMoney, parseMoney } from '../../../shared/money'
-import type { SupplierRow } from '../../../shared/purchases'
 import { businessDate } from '../../../shared/time'
 import { Button, Field, call, useAction, useToast } from '../../ui'
 import { ItemForm } from '../items/ItemForm'
 import { INPUT, balanceText, money } from './common'
 import { ItemPicker } from './ItemPicker'
-import { SupplierForm } from './SupplierForm'
+import { PartyForm } from '../parties/PartyForm'
 
 interface Line { itemId: number; label: string; stock: number; qty: string; cost: string }
 const METHODS = [['cash', 'Cash'], ['bank', 'Bank'], ['wallet', 'Wallet']] as const
@@ -16,8 +16,12 @@ const lineTotal = (l: Line) => {
   return cost !== null && /^\d+$/.test(l.qty) ? cost * Number(l.qty) : 0
 }
 
-export function PurchaseForm({ onSaved, onCancel }: { onSaved: (id: number) => void; onCancel: () => void }) {
-  const [suppliers, setSuppliers] = useState<SupplierRow[]>([])
+export function PurchaseForm({ start, onSaved, onCancel }: {
+  /** An item to begin with, used by the sale screen's "Add purchase". */
+  start?: { id: number; name: string; company: string; code: string; qty: number }
+  onSaved: (id: number) => void; onCancel: () => void
+}) {
+  const [suppliers, setSuppliers] = useState<PartyRow[]>([])
   const [supplierId, setSupplierId] = useState<number>()
   const [date, setDate] = useState(businessDate())
   const [invoice, setInvoice] = useState('')
@@ -34,7 +38,10 @@ export function PurchaseForm({ onSaved, onCancel }: { onSaved: (id: number) => v
   const { busy, run } = useAction()
 
   const loadSuppliers = async () => setSuppliers(await call('suppliers.list', { archived: false }))
-  useEffect(() => { loadSuppliers().catch((e: Error) => toast(e.message, true)) }, [])
+  useEffect(() => {
+    loadSuppliers().catch((e: Error) => toast(e.message, true))
+    if (start) add(start)
+  }, [])
   const cell = (key: 'qty' | 'cost', itemId: number) => root.current?.querySelector<HTMLInputElement>(`[data-cell="${key}-${itemId}"]`)
   useEffect(() => {
     if (focus === undefined) return
@@ -85,7 +92,7 @@ export function PurchaseForm({ onSaved, onCancel }: { onSaved: (id: number) => v
 
   return (
     <>
-      {adding === 'supplier' && <SupplierForm onCancel={() => setAdding(undefined)}
+      {adding === 'supplier' && <PartyForm type="supplier" onCancel={() => setAdding(undefined)}
         onSaved={(id) => void loadSuppliers().then(() => { setSupplierId(id); setAdding(undefined) })} />}
       {adding === 'item' && <ItemForm start={{ mode: 'new' }} onClose={() => setAdding(undefined)}
         onCreated={(id) => void call('items.get', { id }).then((item) => { setAdding(undefined); add(item) })} />}

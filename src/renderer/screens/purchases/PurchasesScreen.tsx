@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import type { PartyRow } from '../../../shared/parties'
 import { formatMoney } from '../../../shared/money'
-import type { PurchaseFilter, PurchaseRow, SupplierRow } from '../../../shared/purchases'
+import type { PurchaseFilter, PurchaseRow } from '../../../shared/purchases'
 import { Button, call, useToast } from '../../ui'
 import { INPUT } from './common'
 import { PurchaseForm } from './PurchaseForm'
@@ -10,7 +11,7 @@ export function PurchasesScreen() {
   const [open, setOpen] = useState<number | 'new'>()
   const [filter, setFilter] = useState<PurchaseFilter>({ text: '' })
   const [rows, setRows] = useState<PurchaseRow[]>([])
-  const [suppliers, setSuppliers] = useState<SupplierRow[]>([])
+  const [suppliers, setSuppliers] = useState<PartyRow[]>([])
   const request = useRef(0)
   const toast = useToast()
   const fail = (e: Error) => toast(e.message, true)

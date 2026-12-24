@@ -20,10 +20,10 @@ const EFFECTS: Record<PartyType, string> = {
       FROM purchase_returns r JOIN purchases p ON p.id = r.purchase_id WHERE r.status = 'posted'`
 }
 
-/** Sum of all posted documents per party. Add the opening balance to get the balance. */
-export const partyBalances = (db: Database, type: PartyType) =>
-  new Map(all<{ party: number; amount: number }>(db, `SELECT party, sum(amount) amount FROM (${EFFECTS[type]}) GROUP BY party`)
-    .map((r) => [r.party, r.amount]))
+/** Sum and latest date of each party's posted documents. */
+export const partyActivity = (db: Database, type: PartyType) =>
+  new Map(all<{ party: number; amount: number; last: string }>(db,
+    `SELECT party, sum(amount) amount, max(date) last FROM (${EFFECTS[type]}) GROUP BY party`).map((r) => [r.party, r]))
 
 export function statement(db: Database, type: PartyType, partyId: number, from = '0000-01-01', to = '9999-12-31') {
   const party = one<{ o: number }>(db, `SELECT opening_balance_paisa o FROM ${type}s WHERE id = ?`, partyId)
@@ -43,7 +43,7 @@ export function profitAndLoss(db: Database, from: string, to: string) {
     sum(db, `SELECT sum(${column}) FROM ${table} WHERE ${where} AND business_date BETWEEN ? AND ?`, from, to)
   const netSales = range('total_paisa', 'sales') - range('total_paisa', 'sale_returns')
   const cogs = range('cogs_paisa', 'sales') - range('cogs_paisa', 'sale_returns')
-  const stockLoss = 0 - range('value_delta_paisa', 'stock_adjustments', `qty_delta < 0 AND status = 'posted'`)
+  const stockLoss = 0 - range('value_delta_paisa', 'stock_adjustments', `qty_delta < 0 AND reason <> 'opening_mistake' AND status = 'posted'`)
   const expenses = range('amount_paisa', 'expenses')
   const gross = netSales - cogs
   return { netSales, cogs, grossProfit: gross, stockLoss, expenses, netProfit: gross - stockLoss - expenses }

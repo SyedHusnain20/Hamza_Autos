@@ -3,7 +3,8 @@ import type { Status } from '../../shared/ipc'
 import { ErrorBoundary } from '../ui'
 import { ItemsScreen } from './items/ItemsScreen'
 import { PurchasesScreen } from './purchases/PurchasesScreen'
-import { SuppliersScreen } from './purchases/SuppliersScreen'
+import { PartiesScreen } from './parties/PartiesScreen'
+import { SalesScreen } from './sales/SalesScreen'
 import { SettingsScreen } from './SettingsScreen'
 
 // Each screen names the roadmap phase that builds it
@@ -77,7 +78,9 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
             {id === 'settings' ? <SettingsScreen onChanged={onChanged} />
               : id === 'items' ? <ItemsScreen />
               : id === 'purchases' ? <PurchasesScreen />
-              : id === 'suppliers' ? <SuppliersScreen />
+              : id === 'suppliers' ? <PartiesScreen type="supplier" />
+              : id === 'customers' ? <PartiesScreen type="customer" />
+              : id === 'sales' ? <SalesScreen />
               : <p>This screen is built in Phase {phase}.</p>}
           </ErrorBoundary>
         </main>

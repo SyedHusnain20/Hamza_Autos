@@ -1,19 +1,23 @@
 import type { Database } from 'better-sqlite3'
 import type { z } from 'zod'
 import { DomainError } from '../../shared/errors'
-import { safe } from '../../shared/money'
+import { mulDivRound, safe } from '../../shared/money'
 import { adjustmentInput, voidInput } from '../../shared/schemas/documents'
 import { averageCost, costOfPieces } from './costing'
 import { assertPosted, markVoided } from './payments'
-import { nextDocNo, one, run, write } from './db'
+import { all, nextDocNo, one, run, sum, write } from './db'
 import { move, stockOf, takeOut } from './stock'
 
 export function createAdjustment(db: Database, input: z.input<typeof adjustmentInput>): number {
   const p = adjustmentInput.parse(input)
   return write(db, () => {
     const s = stockOf(db, p.itemId)
+    if (one<{ a: number }>(db, 'SELECT archived a FROM items WHERE id = ?', p.itemId).a)
+      throw new DomainError('ARCHIVED', `${s.label} is archived. Restore it first.`)
     let value: number
-    if (p.qtyDelta < 0) {
+    if (p.reason === 'opening_mistake') {
+      value = openingFix(db, p.itemId, p.qtyDelta, s, p.unitCostPaisa)
+    } else if (p.qtyDelta < 0) {
       if (-p.qtyDelta > s.q) throw new DomainError('OUT_OF_STOCK', `Only ${s.q} of ${s.label} in stock`)
       value = -costOfPieces(s.v, s.q, -p.qtyDelta)
     } else {
@@ -27,6 +31,23 @@ export function createAdjustment(db: Database, input: z.input<typeof adjustmentI
   })
 }
 
+/** Corrects a mistyped opening quantity at the opening cost. Never counts as profit or loss. */
+function openingFix(db: Database, itemId: number, delta: number, s: { q: number; v: number; label: string }, typedCost?: number) {
+  const [opening] = all<{ q: number; v: number }>(db,
+    `SELECT qty_delta q, value_delta_paisa v FROM stock_movements WHERE item_id = ? AND movement_type = 'opening'`, itemId)
+  const unit = opening ? mulDivRound(opening.v, 1, opening.q) : typedCost
+  if (delta > 0) {
+    if (unit === undefined) throw new DomainError('UNIT_COST_REQUIRED')
+    return safe(delta * unit)
+  }
+  const entered = (opening?.q ?? 0) + sum(db,
+    `SELECT sum(qty_delta) FROM stock_adjustments WHERE item_id = ? AND reason = 'opening_mistake' AND status = 'posted'`, itemId)
+  if (-delta > entered) throw new DomainError('OPENING_TOO_MANY', `The opening entry of ${s.label} has only ${entered} pieces to remove`)
+  if (-delta > s.q) throw new DomainError('OUT_OF_STOCK', `Only ${s.q} of ${s.label} in stock`)
+  // Same rule as reversing any entry: its own amount, stopping at zero, everything when no pieces remain
+  return -(-delta === s.q ? s.v : Math.min(s.v, safe(-delta * (unit ?? 0))))
+}
+
 export function voidAdjustment(db: Database, input: z.input<typeof voidInput>): void {
   const { id, reason } = voidInput.parse(input)
   write(db, () => {
@@ -35,6 +56,7 @@ export function voidAdjustment(db: Database, input: z.input<typeof voidInput>): 
       'SELECT item_id item, qty_delta qty, value_delta_paisa value FROM stock_adjustments WHERE id = ?', id)
     if (x.qty > 0) takeOut(db, x.item, x.qty, x.value, 'adjustment_void', 'stock_adjustments', id)
     else move(db, x.item, -x.qty, -x.value, 'adjustment_void', 'stock_adjustments', id)
+    if (x.qty < 0) run(db, 'UPDATE items SET archived = 0 WHERE id = ?', x.item)
     markVoided(db, 'stock_adjustments', id, reason)
   })
 }

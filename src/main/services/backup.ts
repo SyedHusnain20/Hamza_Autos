@@ -3,9 +3,11 @@ import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { DomainError } from '../../shared/errors'
 import type { BackupFile } from '../../shared/ipc'
+import { fileStamp } from '../../shared/time'
 import { MIGRATIONS } from '../db/migrate'
 
-const NAME = /^khata-(\d{4}-\d{2}-\d{2})\.db$/
+// The time is optional so that backups made by earlier versions are still listed
+const NAME = /^khata-(\d{4}-\d{2}-\d{2})(_\d{6})?\.db$/
 const KEEP_DAYS = 30
 
 /** Throws unless the file is a sound database that this version of the app can open. */
@@ -33,26 +35,31 @@ export function snapshot(db: Database.Database, target: string): void {
   renameSync(temp, target)
 }
 
-/** Keeps the latest 30 daily files, plus the last file of every month. */
+/** Keeps every file of the latest 30 backup days, plus the last file of every older month. */
 export function filesToDelete(names: string[]): string[] {
-  const daily = names.filter((n) => NAME.test(n)).sort().reverse()
+  const files = names.filter((n) => NAME.test(n)).sort().reverse()
+  const days = new Set<string>()
   const months = new Set<string>()
-  return daily.filter((name, index) => {
+  return files.filter((name) => {
+    days.add(name.slice(6, 16))
     const month = name.slice(6, 13)
     const lastOfMonth = !months.has(month)
     months.add(month)
-    return index >= KEEP_DAYS && !lastOfMonth
+    return days.size > KEEP_DAYS && !lastOfMonth
   })
 }
 
 /** One failing folder (for example a missing USB drive) never blocks the other. */
-export function backupTo(db: Database.Database, folders: string[], date: string): { done: number; warning: string } {
+export function backupTo(db: Database.Database, folders: string[], at: number = Date.now()): { done: number; warning: string } {
   const failed: string[] = []
   let done = 0
   for (const folder of folders.filter(Boolean)) {
     try {
       if (!existsSync(folder)) throw new Error('Folder not found')
-      snapshot(db, join(folder, `khata-${date}.db`))
+      // Never replace an earlier backup: it may hold data that this database no longer has
+      let time = at
+      while (existsSync(join(folder, `khata-${fileStamp(time)}.db`))) time += 1000
+      snapshot(db, join(folder, `khata-${fileStamp(time)}.db`))
       for (const old of filesToDelete(readdirSync(folder))) rmSync(join(folder, old))
       done++
     } catch {
@@ -65,7 +72,7 @@ export function backupTo(db: Database.Database, folders: string[], date: string)
 export function listBackups(folders: string[]): BackupFile[] {
   return folders.filter((f) => f && existsSync(f))
     .flatMap((folder) => readdirSync(folder).filter((n) => NAME.test(n)).map((name) => ({ path: join(folder, name), name, folder })))
-    .sort((a, b) => b.name.localeCompare(a.name))
+    .sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0))
 }
 
 export function assertBackupFolders(folders: string[], appData: string): void {

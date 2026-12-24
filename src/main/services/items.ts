@@ -32,7 +32,9 @@ export function listItems(db: Database, f: ItemFilter): ItemRow[] {
   return all<Raw>(db, `SELECT i.id, n.name, c.name company, i.code, coalesce(i.description, '') description,
       i.qty_on_hand qty, i.stock_value_paisa valuePaisa, i.reorder_level reorderLevel, i.archived,
       coalesce((SELECT group_concat(w.name, ', ') FROM item_warehouses iw JOIN warehouses w ON w.id = iw.warehouse_id
-        WHERE iw.item_id = i.id), '') warehouses, ${missing} missingCost
+        WHERE iw.item_id = i.id), '') warehouses, ${missing} missingCost,
+      (SELECT l.unit_price_paisa FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+        WHERE l.item_id = i.id AND s.status = 'posted' ORDER BY l.id DESC LIMIT 1) lastSoldPaisa
     FROM items i JOIN item_names n ON n.id = i.name_id JOIN companies c ON c.id = i.company_id
     WHERE ${where.join(' AND ')}
     ORDER BY n.name COLLATE NOCASE, c.name COLLATE NOCASE, i.code`, ...args)

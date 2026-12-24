@@ -6,6 +6,9 @@ export const CHANNELS = [
   'masters.list', 'masters.create', 'masters.rename', 'masters.archive',
   'items.list', 'items.get', 'items.create', 'items.update', 'items.archive', 'items.delete', 'items.movements',
   'suppliers.list', 'suppliers.get', 'suppliers.create', 'suppliers.update', 'suppliers.archive', 'suppliers.statement',
-  'purchases.list', 'purchases.get', 'purchases.create', 'purchases.void'
+  'purchases.list', 'purchases.get', 'purchases.create', 'purchases.void',
+  'customers.list', 'customers.get', 'customers.create', 'customers.update', 'customers.archive', 'customers.statement',
+  'sales.list', 'sales.get', 'sales.preview', 'sales.create', 'sales.void',
+  'adjustments.create', 'bills.print', 'bills.pdf', 'bills.png'
 ] as const
 export type Channel = (typeof CHANNELS)[number]

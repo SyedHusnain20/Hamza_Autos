@@ -128,13 +128,18 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-27 | Sequential document numbers per type, never reused, even after a void (format in section 3) | PROPOSED |
 | D-28 | Opening balances for customers, suppliers, cash and stock are entered once at go-live | PROPOSED |
 | D-29 | Bill footer: "Powered by R&R Digital Solutions". Shop header: **Hamza Autos**, Orient Plaza Hyderabad, 03003241123 | DECIDED |
-| D-30 | No separate cheque method. A cheque is recorded as **cash** or **bank**, wherever the money lands (note it in the note field) | ASSUMED |
-| D-31 | Voiding a paid bill: the app **asks** each time whether to refund or keep the money as the customer's advance. Walk-in: refund only | ASSUMED |
+| D-30 | No separate cheque method. A cheque is recorded as **cash** or **bank**, wherever the money lands (note it in the note field) | DECIDED |
+| D-31 | Voiding a paid bill: the app **asks** each time whether to refund or keep the money as the customer's advance. Walk-in: refund only | DECIDED |
 | D-32 | Walk-in returns are always refunded in cash | DECIDED |
 | D-33 | Backups go to **both** OneDrive and a USB drive (two folders). A missing USB drive shows a warning and does not block the other copy | DECIDED |
 | D-34 | No customer credit-limit warning in version 1 | DECIDED |
 | D-35 | Bill numbers are `SL-000001` onwards, with no yearly reset | ASSUMED |
 | D-36 | Shop is not sales-tax registered yet, so no tax or FBR invoicing in version 1 | DECIDED |
+| D-39 | A named customer may pay more than the bill (the extra reduces the old balance); walk-in pays exactly | DECIDED |
+| D-40 | Voiding an overpaid sale with a refund gives back only the bill amount | DECIDED |
+| D-41 | Stock adjustment reason "opening entry mistake" corrects stock without touching profit | DECIDED |
+| D-42 | A reprinted bill shows the previous balance as it was when the bill was made | DECIDED |
+| D-43 | Backup file names include the time, so a later backup never replaces an earlier one | DECIDED |
 | D-37 | No cost correction line on purchase void or return; section 4.2 applies as written | DECIDED |
 | D-38 | Sale return void refused if stock would go negative; sale void needs returns voided first, then refund or advance (walk-in refund); adjustments can be voided | DECIDED |
 
