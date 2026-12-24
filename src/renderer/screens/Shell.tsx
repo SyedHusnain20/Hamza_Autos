@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Status } from '../../shared/ipc'
 import { ErrorBoundary } from '../ui'
+import { ItemsScreen } from './items/ItemsScreen'
 import { SettingsScreen } from './SettingsScreen'
 
 // Each screen names the roadmap phase that builds it
@@ -71,7 +72,9 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
         <main className="grow overflow-auto p-6">
           <h1 className="mb-6 text-2xl font-semibold">{title}</h1>
           <ErrorBoundary key={id}>
-            {id === 'settings' ? <SettingsScreen onChanged={onChanged} /> : <p>This screen is built in Phase {phase}.</p>}
+            {id === 'settings' ? <SettingsScreen onChanged={onChanged} />
+              : id === 'items' ? <ItemsScreen />
+              : <p>This screen is built in Phase {phase}.</p>}
           </ErrorBoundary>
         </main>
       </div>

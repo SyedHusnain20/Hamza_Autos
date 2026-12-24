@@ -10,6 +10,8 @@ import { migrate } from './db/migrate'
 import { changePassword, checkPassword, hasPassword, recover, replaceRecoveryCode, setPassword } from './services/auth'
 import { assertBackupFolders, backupTo, checkBackup, listBackups, snapshot } from './services/backup'
 import { write } from './services/db'
+import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem } from './services/items'
+import { archiveMaster, createItem, createMaster, listMasters, renameMaster } from './services/masters'
 import { getSetting, readSettings, saveSettings, setSetting } from './services/settings'
 
 export interface Dialogs { folder: () => Promise<string | null>; backupFile: () => Promise<string | null> }
@@ -104,7 +106,18 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'backup.list': ({ folder }) => listBackups(folder ? [folder] : folders(readSettings(db))),
     'backup.restore': ({ path }) => { restore(path); return null },
     'dialog.folder': () => dialogs.folder(),
-    'dialog.backupFile': () => dialogs.backupFile()
+    'dialog.backupFile': () => dialogs.backupFile(),
+    'masters.list': ({ kind }) => listMasters(db, kind),
+    'masters.create': ({ kind, name }) => ({ id: createMaster(db, kind, name) }),
+    'masters.rename': ({ kind, id, name }) => { renameMaster(db, kind, id, name); return null },
+    'masters.archive': ({ kind, id, archived }) => { archiveMaster(db, kind, id, archived); return null },
+    'items.list': (filter) => listItems(db, filter),
+    'items.get': ({ id }) => getItem(db, id),
+    'items.create': (item) => ({ id: createItem(db, item) }),
+    'items.update': (item) => { updateItem(db, item); return null },
+    'items.archive': ({ id, archived }) => { archiveItem(db, id, archived); return null },
+    'items.delete': ({ id }) => { deleteItem(db, id); return null },
+    'items.movements': ({ id }) => itemMovements(db, id)
   }
 
   return {

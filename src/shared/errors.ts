@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'WRONG_PASSWORD' | 'WRONG_RECOVERY_CODE' | 'NOT_ALLOWED' | 'BACKUP_INVALID' | 'BACKUP_FOLDER_BAD' | 'INVALID_INPUT'
   | 'ALREADY_VOIDED' | 'SALE_HAS_RETURNS' | 'SALE_HAS_PAYMENT'
   | 'PURCHASE_HAS_RETURNS' | 'PURCHASE_HAS_PAYMENT' | 'VOID_WOULD_GO_NEGATIVE' | 'LINK_MISMATCH'
+  | 'ITEM_HAS_STOCK' | 'ITEM_IN_USE'
 
 export class DomainError extends Error {
   constructor(readonly code: ErrorCode, message: string = code) {

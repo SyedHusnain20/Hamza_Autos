@@ -1,10 +1,14 @@
 import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
+import type { ItemDetail, ItemMovement, ItemRow, Master } from './items'
+import { itemInput, itemUpdate, masterKind } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
 const money = z.int().min(0).max(100_000_000_000)
+const id = z.int().positive()
+const masterName = z.string().trim().min(1, 'Enter a name').max(60)
 
 export const settingsInput = z.strictObject({
   businessName: z.string().trim().min(1, 'Enter the shop name').max(80),
@@ -30,7 +34,21 @@ export const inputs = {
   'backup.list': z.strictObject({ folder: folder.optional() }),
   'backup.restore': z.strictObject({ path: z.string().min(1).max(600) }),
   'dialog.folder': z.undefined(),
-  'dialog.backupFile': z.undefined()
+  'dialog.backupFile': z.undefined(),
+  'masters.list': z.strictObject({ kind: masterKind }),
+  'masters.create': z.strictObject({ kind: masterKind, name: masterName }),
+  'masters.rename': z.strictObject({ kind: masterKind, id, name: masterName }),
+  'masters.archive': z.strictObject({ kind: masterKind, id, archived: z.boolean() }),
+  'items.list': z.strictObject({
+    text: z.string().max(100), warehouseIds: z.array(id).max(500), nameId: id.optional(), companyId: id.optional(),
+    stock: z.enum(['all', 'zero', 'low', 'missingCost']), archived: z.boolean()
+  }),
+  'items.get': z.strictObject({ id }),
+  'items.create': itemInput,
+  'items.update': itemUpdate,
+  'items.archive': z.strictObject({ id, archived: z.boolean() }),
+  'items.delete': z.strictObject({ id }),
+  'items.movements': z.strictObject({ id })
 } satisfies Record<Channel, z.ZodType>
 
 export type Settings = z.infer<typeof settingsInput>
@@ -51,6 +69,17 @@ export interface Outputs {
   'backup.restore': null
   'dialog.folder': string | null
   'dialog.backupFile': string | null
+  'masters.list': Master[]
+  'masters.create': { id: number }
+  'masters.rename': null
+  'masters.archive': null
+  'items.list': ItemRow[]
+  'items.get': ItemDetail
+  'items.create': { id: number }
+  'items.update': null
+  'items.archive': null
+  'items.delete': null
+  'items.movements': ItemMovement[]
 }
 
 export type Reply<T> = { ok: true; data: T } | { ok: false; code: ErrorCode | 'UNEXPECTED'; message: string }

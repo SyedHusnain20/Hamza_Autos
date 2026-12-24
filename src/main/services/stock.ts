@@ -1,10 +1,8 @@
 import type { Database } from 'better-sqlite3'
 import { DomainError } from '../../shared/errors'
 import { safe } from '../../shared/money'
+import type { MovementType } from '../../shared/movements'
 import { one, run } from './db'
-
-export type MovementType = 'opening' | 'purchase' | 'sale' | 'sale_void' | 'sale_return' | 'adjustment'
-  | 'purchase_void' | 'purchase_return' | 'purchase_return_void' | 'sale_return_void' | 'adjustment_void'
 
 export const stockOf = (db: Database, itemId: number) =>
   one<{ q: number; v: number; label: string }>(db, `SELECT i.qty_on_hand q, i.stock_value_paisa v,

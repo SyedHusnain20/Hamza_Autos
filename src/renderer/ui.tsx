@@ -14,6 +14,10 @@ export async function call<C extends Channel>(channel: C, input?: z.input<(typeo
 const FRIENDLY: Record<string, string> = {
   WRONG_PASSWORD: 'That password is not correct.',
   WRONG_RECOVERY_CODE: 'That recovery code is not correct.',
+  ITEM_DUPLICATE: 'An item with this name, company and code already exists. Check the archived items too.',
+  NAME_DUPLICATE: 'That name already exists. It may be archived: restore it from the list on the Items screen.',
+  ITEM_HAS_STOCK: 'This item still has stock, so it cannot be archived.',
+  ITEM_IN_USE: 'This item has stock history, so it cannot be deleted. Archive it when its stock is zero.',
   NOT_ALLOWED: 'The app is locked. Close it and open it again.',
   BACKUP_INVALID: 'This file is not a usable backup. Choose another one.',
   BACKUP_FOLDER_BAD: 'Choose backup folders that exist, are different from each other and are outside the app’s own data folder.'

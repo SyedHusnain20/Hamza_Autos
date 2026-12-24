@@ -8,15 +8,21 @@ const method = z.enum(['cash', 'bank', 'wallet'])
 const note = z.string().trim().max(200).optional()
 const reason = z.string().trim().min(1).max(200)
 
-export const itemInput = z.strictObject({
+const itemFields = {
   nameId: id, companyId: id,
-  code: z.string().trim().min(1).max(40),
+  code: z.string().trim().min(1, 'Enter the code').max(40),
   description: z.string().trim().max(60).optional(),
-  warehouseIds: z.array(id).min(1),
-  reorderLevel: z.int().min(0).optional(),
+  warehouseIds: z.array(id).min(1, 'Choose at least one warehouse'),
+  reorderLevel: z.int().min(0).max(100_000).optional()
+}
+export const itemInput = z.strictObject({
+  ...itemFields,
   openingQty: z.int().min(0).max(100_000).default(0),
   openingUnitCostPaisa: money.default(0)
 })
+export const itemUpdate = z.strictObject({ id, ...itemFields })
+export const masterKind = z.enum(['item_names', 'companies', 'warehouses'])
+export type MasterKind = z.infer<typeof masterKind>
 export const partyInput = z.strictObject({
   name: z.string().trim().min(1).max(80),
   phone: z.string().trim().max(30).optional(),
