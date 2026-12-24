@@ -1,43 +1,45 @@
-# Auto Parts Khata: Phase 5 (Masters and Items)
+# Auto Parts Khata: Phase 6 (Suppliers and Purchases)
 
-## Changes in Phase 5
+## Changes in Phase 6
 
 **What was built**
-- **Items** screen with four tabs: Items, Names, Companies, Warehouses (add, rename, archive, restore).
-- Item form: type to search or add a new name or company, tick warehouses, opening quantity and cost, a warning if the cost is empty, **Save and add next**, **Duplicate**.
-- Item list: word search, warehouse chips, filters, column sorting, smooth with 5,000 items.
-- Edit, archive, restore, delete (unused items only) and stock history. Click a row to see these buttons; double-click to edit.
+- **Suppliers:** add, edit, archive, opening balance, and a khata with a running balance.
+- **Purchases:** choose a supplier, add items by typing, enter quantity and cost, pay part or all now.
+- **New supplier** and **New item** buttons inside the purchase, so you do not lose what you typed.
+- Purchase list (search, dates, supplier), purchase view, and **Void** with a reason.
 
 **Files added**
-- `src/main/db/migrations/0003_master_archive.sql`
-- `src/main/services/items.ts`
-- `src/shared/items.ts`, `src/shared/movements.ts`
-- `src/renderer/screens/items/`: `ItemsScreen`, `ItemList`, `ItemForm`, `Combobox`, `History`, `Masters` (`.tsx`)
-- `tests/unit/items.test.ts`, `tests/e2e/items.spec.ts`
-- `docs/phase-5-notes.md`
+- `src/main/services/suppliers.ts`, `src/shared/purchases.ts`
+- `src/renderer/screens/purchases/`: `PurchasesScreen`, `PurchaseForm`, `PurchaseView`, `ItemPicker`, `SuppliersScreen`, `SupplierForm`, `common` (`.tsx`)
+- `tests/unit/purchases.test.ts`, `tests/e2e/purchases.spec.ts`, `docs/phase-6-notes.md`
 
 **Files changed**
-- `src/main/`: `app-api.ts`, `db/migrate.ts`, `services/masters.ts`, `services/stock.ts`
+- `src/main/`: `app-api.ts`, `services/purchases.ts`, `services/ledger.ts`
 - `src/shared/`: `channels.ts`, `errors.ts`, `ipc.ts`, `schemas/documents.ts`
-- `src/renderer/`: `index.css`, `ui.tsx`, `screens/Shell.tsx`
+- `src/renderer/`: `ui.tsx`, `screens/Shell.tsx`, `screens/items/ItemForm.tsx`
 
-**Files deleted:** none. **New packages:** none.
+**Files deleted:** none. **New packages:** none. **Database migrations:** none.
 
-**Database migration:** `0003` adds an "archived" flag to item names and companies. It runs by itself at start-up and first saves a copy named `khata.db.before-v3.bak` next to the database.
+**Fixes**
+- A payment saved with a purchase can no longer appear before it in the khata.
+- Pressing save twice quickly cannot save the same entry twice.
 
 **Choices I made (tell me if any is wrong)**
-- An item that still has stock cannot be archived.
-- An item can be deleted only if its stock never moved.
-- Archiving a name, company or warehouse only hides it from the lists you pick from. Items keep it.
-- Font ligatures are off, so a code like `48x48` is not drawn as `48×48`.
+- "Paid now" cannot be more than the purchase total.
+- A supplier with a balance cannot be archived.
+- The opening balance can be edited, and the change is recorded.
+- A cost of 0 asks for confirmation.
+
+**Still unconfirmed:** voiding a paid purchase asks "money given back" or "kept as advance". Confirm this before real use.
 
 **Not finished**
-- A wrong opening quantity or cost **cannot be corrected yet**. That needs Fix stock (Phase 7) or adjustments (Phase 10). Do not type real shop data until then.
-- The sample data loader from Phase 3 is still not built.
+- A4 purchase voucher (optional).
+- Leaving the screen loses a half-entered purchase. A warning comes in Phase 12.
+- Purchase returns (Phase 10).
 
 ## How to run the app
 
-Extract the zip into a new folder, then in PowerShell inside it:
+Close the old app, extract the zip into a new folder, then in PowerShell inside it:
 
 ```powershell
 npm ci
@@ -45,45 +47,41 @@ npm run setup
 npm run dev
 ```
 
-Close the old app first. Your password, settings and data stay, because they are kept in the Windows app data folder, not in the project folder. Keep the old project folder until Phase 5 works. If your project is a Git repository, copy these files over it instead and commit.
-
-You should see the lock screen, then **Items** in the sidebar opens the new screen.
+Your data stays, because it is kept in the Windows app data folder. If the project is a Git repository, copy these files over it instead. **Purchases** and **Suppliers** in the sidebar now open real screens.
 
 ## How to test the app
 
 ```powershell
-npm test            # 38 tests pass
-npm run typecheck   # no output after the command lines
-npm run lint        # no output after the command lines
-npm run build       # ends with "built in ..."
-npm run test:e2e    # 2 tests pass (run after build)
+npm test            # 43 tests pass
+npm run typecheck
+npm run lint
+npm run build
+npm run test:e2e    # 3 tests pass (run after build)
 ```
 
-Manual steps:
+Use made-up data.
 
 | # | Do this | Expected |
 |---|---|---|
-| 1 | Items, then New item. Add a warehouse "Shop". | It appears ticked. |
-| 2 | Using only the keyboard: Bearing, NSK, 10-B80, description, quantity 10, cost 100. Press Ctrl+Enter. | "Saved" message. Name, company and warehouse stay; cursor is in Code. |
-| 3 | Type 10-b80 and press Ctrl+Enter. | Refused: the item already exists. |
-| 4 | Type 48x48, quantity 2, leave cost empty, Save and close. | A warning. "Save without cost" saves it; the list shows "No cost". |
-| 5 | Search `bear 10-b`. | Only 10-B80. |
-| 6 | Click the row, then History. | One "Opening stock" line, quantity 10, value 1,000. |
-| 7 | Companies tab: rename NSK, then search the new name on the Items tab. | Both items are found. |
-| 8 | Click a row with stock, then Archive. | Refused. |
-| 9 | Add an item with no opening quantity, archive it, tick Archived, restore it, then delete it. | Each works. |
-| 10 | Enter 50 items by keyboard and time it. | Target: under 15 minutes. |
+| 1 | Purchases, New purchase, New supplier "Test Traders". | It is selected in the purchase. |
+| 2 | Add an item (or New item). Quantity 10, cost 1200, paid now 4000, Ctrl+Enter. | Number PU-000001, total 12,000, paid 4,000. |
+| 3 | Open Items. | Stock is up by 10. |
+| 4 | Suppliers, open Test Traders. | Purchase +12,000, Paid -4,000, "We owe Rs. 8,000". |
+| 5 | Try paid now higher than the total. | Refused. |
+| 6 | Void PU-000001 and choose "keeps it as our advance". | Marked VOID, stock back down, "Advance with supplier Rs. 4,000". |
+| 7 | Make another purchase and void it with "gave the money back". | The khata shows a refund received; the balance does not change from step 6. |
+| 8 | Search purchases by item code, then by date. | The matching entries show. |
 
 ## Commit message
 
 ```
-feat(items): add masters and item management
+feat(purchases): add suppliers and purchase entry
 
-- add Items screen with name, company and warehouse masters
-- add keyboard item entry with opening stock and duplicate
-- add word search, filters, sorting and virtualized list
-- add edit, archive, delete unused items and stock history
-- add migration 0003 for archiving names and companies
-- turn off font ligatures so item codes show as typed
+- add supplier list, form, archive and khata
+- add purchase entry with item search and quick add
+- add purchase list, detail view and void
+- refuse overpayment and purchases into archived records
+- list a payment after its document in statements
+- block a second save while one is running
 - add unit and end-to-end tests
 ```

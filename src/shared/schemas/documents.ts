@@ -30,6 +30,7 @@ export const partyInput = z.strictObject({
   openingBalancePaisa: z.int().min(-100_000_000_000).max(100_000_000_000).default(0),
   note
 })
+export const partyUpdate = z.strictObject({ id, ...partyInput.shape })
 export const purchaseInput = z.strictObject({
   supplierId: id, businessDate: date, supplierInvoiceNo: z.string().trim().max(40).optional(), note,
   lines: z.array(z.strictObject({ itemId: id, qty, unitCostPaisa: money })).min(1),

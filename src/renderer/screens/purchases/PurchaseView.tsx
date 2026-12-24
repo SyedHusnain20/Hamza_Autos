@@ -1,0 +1,80 @@
+import { useEffect, useState } from 'react'
+import { formatMoney } from '../../../shared/money'
+import type { PurchaseDetail } from '../../../shared/purchases'
+import { Button, Field, call, useAction, useToast } from '../../ui'
+import { INPUT } from './common'
+
+function VoidPanel({ purchase, onDone, onCancel }: { purchase: PurchaseDetail; onDone: () => void; onCancel: () => void }) {
+  const [reason, setReason] = useState('')
+  const [payment, setPayment] = useState<'refund' | 'keep'>()
+  const [refundMethod, setRefundMethod] = useState<'cash' | 'bank' | 'wallet'>('cash')
+  const { busy, run } = useAction()
+  const paid = purchase.paidPaisa > 0
+  const confirm = () => run(async () => {
+    if (!reason.trim()) throw new Error('Write the reason.')
+    if (paid && !payment) throw new Error('Choose what happens to the money paid.')
+    await call('purchases.void', { id: purchase.id, reason, payment, refundMethod })
+    onDone()
+  }, 'Purchase voided')
+  return (
+    <div className="max-w-xl space-y-3 rounded border border-cover p-4">
+      <p>Voiding removes these pieces from stock. The entry stays in the list, marked VOID.</p>
+      <Field label="Reason" value={reason} maxLength={200} autoFocus onChange={(e) => setReason(e.target.value)} />
+      {paid && (
+        <fieldset className="space-y-1">
+          <legend className="font-semibold">Rs. {formatMoney(purchase.paidPaisa)} was paid for this purchase</legend>
+          <label className="flex gap-2"><input type="radio" name="money" checked={payment === 'refund'} onChange={() => setPayment('refund')} /> The supplier gave the money back</label>
+          <label className="flex gap-2"><input type="radio" name="money" checked={payment === 'keep'} onChange={() => setPayment('keep')} /> The supplier keeps it as our advance</label>
+          {payment === 'refund' && (
+            <select aria-label="Money received by" className={INPUT} value={refundMethod} onChange={(e) => setRefundMethod(e.target.value as typeof refundMethod)}>
+              <option value="cash">Cash</option><option value="bank">Bank</option><option value="wallet">Wallet</option>
+            </select>
+          )}
+        </fieldset>
+      )}
+      <div className="flex gap-2">
+        <Button disabled={busy} onClick={() => void confirm()}>Void this purchase</Button>
+        <Button plain onClick={onCancel}>Keep it</Button>
+      </div>
+    </div>
+  )
+}
+
+export function PurchaseView({ id, onBack }: { id: number; onBack: () => void }) {
+  const [p, setPurchase] = useState<PurchaseDetail>()
+  const [voiding, setVoiding] = useState(false)
+  const toast = useToast()
+  const load = () => call('purchases.get', { id }).then(setPurchase, (e: Error) => toast(e.message, true))
+  useEffect(() => { void load() }, [id])
+  if (!p) return null
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start gap-2">
+        <div className="mr-auto">
+          <h2 className="text-lg font-semibold">{p.docNo} {p.voided && <span className="text-cover">VOID</span>}</h2>
+          <p>{p.supplier} · {p.date}{p.invoiceNo && ` · their bill ${p.invoiceNo}`}</p>
+          {p.note && <p>{p.note}</p>}
+          {p.voided && <p>Voided because: {p.voidReason}</p>}
+        </div>
+        {!p.voided && !voiding && <Button plain onClick={() => setVoiding(true)}>Void</Button>}
+        <Button plain onClick={onBack}>Back to purchases</Button>
+      </div>
+      {voiding && <VoidPanel purchase={p} onCancel={() => setVoiding(false)} onDone={() => { setVoiding(false); void load() }} />}
+      <table className="w-full text-left">
+        <thead><tr className="border-b border-rule">
+          <th className="py-2">Item</th><th className="text-right">Quantity</th><th className="text-right">Cost per piece</th><th className="text-right">Total</th>
+        </tr></thead>
+        <tbody>
+          {p.lines.map((l) => (
+            <tr key={l.id} className="border-b border-rule">
+              <td className="py-1.5">{l.label}</td><td className="text-right">{l.qty}</td>
+              <td className="text-right">{formatMoney(l.unitCostPaisa)}</td><td className="text-right">{formatMoney(l.totalPaisa)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-right font-semibold">Total: Rs. {formatMoney(p.totalPaisa)}</p>
+      <p className="text-right">Paid against this purchase: Rs. {formatMoney(p.paidPaisa)}</p>
+    </div>
+  )
+}

@@ -20,12 +20,17 @@ const EFFECTS: Record<PartyType, string> = {
       FROM purchase_returns r JOIN purchases p ON p.id = r.purchase_id WHERE r.status = 'posted'`
 }
 
+/** Sum of all posted documents per party. Add the opening balance to get the balance. */
+export const partyBalances = (db: Database, type: PartyType) =>
+  new Map(all<{ party: number; amount: number }>(db, `SELECT party, sum(amount) amount FROM (${EFFECTS[type]}) GROUP BY party`)
+    .map((r) => [r.party, r.amount]))
+
 export function statement(db: Database, type: PartyType, partyId: number, from = '0000-01-01', to = '9999-12-31') {
   const party = one<{ o: number }>(db, `SELECT opening_balance_paisa o FROM ${type}s WHERE id = ?`, partyId)
   const opening = party.o + sum(db, `SELECT sum(amount) FROM (${EFFECTS[type]}) WHERE party = ? AND date < ?`, partyId, from)
   let balance = opening
   const rows = all<{ date: string; docNo: string; amount: number }>(db,
-    `SELECT date, docNo, amount FROM (${EFFECTS[type]}) WHERE party = ? AND date BETWEEN ? AND ? ORDER BY date, at, docNo DESC`,
+    `SELECT date, docNo, amount FROM (${EFFECTS[type]}) WHERE party = ? AND date BETWEEN ? AND ? ORDER BY date, at, substr(docNo, 1, 2) IN ('RC', 'PV'), docNo`,
     partyId, from, to).map((r) => ({ ...r, balance: (balance += r.amount) }))
   return { opening, rows, closing: balance }
 }

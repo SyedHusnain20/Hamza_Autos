@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { formatMoney, parseMoney } from '../../../shared/money'
+import type { SupplierRow } from '../../../shared/purchases'
+import { businessDate } from '../../../shared/time'
+import { Button, Field, call, useAction, useToast } from '../../ui'
+import { ItemForm } from '../items/ItemForm'
+import { INPUT, balanceText, money } from './common'
+import { ItemPicker } from './ItemPicker'
+import { SupplierForm } from './SupplierForm'
+
+interface Line { itemId: number; label: string; stock: number; qty: string; cost: string }
+const METHODS = [['cash', 'Cash'], ['bank', 'Bank'], ['wallet', 'Wallet']] as const
+
+const lineTotal = (l: Line) => {
+  const cost = parseMoney(l.cost)
+  return cost !== null && /^\d+$/.test(l.qty) ? cost * Number(l.qty) : 0
+}
+
+export function PurchaseForm({ onSaved, onCancel }: { onSaved: (id: number) => void; onCancel: () => void }) {
+  const [suppliers, setSuppliers] = useState<SupplierRow[]>([])
+  const [supplierId, setSupplierId] = useState<number>()
+  const [date, setDate] = useState(businessDate())
+  const [invoice, setInvoice] = useState('')
+  const [note, setNote] = useState('')
+  const [lines, setLines] = useState<Line[]>([])
+  const [paid, setPaid] = useState('')
+  const [method, setMethod] = useState<'cash' | 'bank' | 'wallet'>('cash')
+  const [adding, setAdding] = useState<'supplier' | 'item'>()
+  const [askCost, setAskCost] = useState(false)
+  const [focus, setFocus] = useState<number>()
+  const picker = useRef<HTMLInputElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const toast = useToast()
+  const { busy, run } = useAction()
+
+  const loadSuppliers = async () => setSuppliers(await call('suppliers.list', { archived: false }))
+  useEffect(() => { loadSuppliers().catch((e: Error) => toast(e.message, true)) }, [])
+  const cell = (key: 'qty' | 'cost', itemId: number) => root.current?.querySelector<HTMLInputElement>(`[data-cell="${key}-${itemId}"]`)
+  useEffect(() => {
+    if (focus === undefined) return
+    cell('qty', focus)?.focus()
+    setFocus(undefined)
+  }, [focus, lines])
+
+  const add = (item: { id: number; name: string; company: string; code: string; qty: number }) => {
+    // The same item twice goes to its existing line
+    setLines((all) => all.some((l) => l.itemId === item.id) ? all
+      : [...all, { itemId: item.id, label: `${item.name} - ${item.company} - ${item.code}`, stock: item.qty, qty: '', cost: '' }])
+    setFocus(item.id)
+  }
+  const edit = (itemId: number, part: Partial<Line>) => { setAskCost(false); setLines((all) => all.map((l) => (l.itemId === itemId ? { ...l, ...part } : l))) }
+
+  const total = lines.reduce((t, l) => t + lineTotal(l), 0)
+  const paidPaisa = parseMoney(paid.trim() || '0') ?? 0
+  const supplier = suppliers.find((s) => s.id === supplierId)
+
+  const save = (zeroCostConfirmed = false) => run(async () => {
+    if (!supplierId) throw new Error('Choose the supplier.')
+    if (!date) throw new Error('Enter the date.')
+    if (!lines.length) throw new Error('Add at least one item.')
+    const input = lines.map((l) => {
+      if (!/^\d+$/.test(l.qty.trim()) || Number(l.qty) === 0) throw new Error(`${l.label}: enter the quantity as a whole number.`)
+      if (!l.cost.trim()) throw new Error(`${l.label}: enter the cost per piece. Type 0 if it was free.`)
+      return { itemId: l.itemId, qty: Number(l.qty), unitCostPaisa: money(l.cost, l.label) }
+    })
+    const paidNow = money(paid, 'Paid now')
+    if (!zeroCostConfirmed && input.some((l) => l.unitCostPaisa === 0)) return setAskCost(true)
+    const { id } = await call('purchases.create', {
+      supplierId, businessDate: date, supplierInvoiceNo: invoice, note, lines: input, paidPaisa: paidNow, method
+    })
+    toast('Purchase saved')
+    onSaved(id)
+  })
+
+  // Enter: quantity, then cost, then back to adding the next item. Ctrl+Enter saves.
+  const keys = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return
+    if (e.ctrlKey) { e.preventDefault(); return void save() }
+    const [key, id] = (e.target as HTMLElement).dataset['cell']?.split('-') ?? []
+    if (!key) return
+    e.preventDefault()
+    if (key === 'qty') cell('cost', Number(id))?.focus()
+    else picker.current?.focus()
+  }
+
+  return (
+    <>
+      {adding === 'supplier' && <SupplierForm onCancel={() => setAdding(undefined)}
+        onSaved={(id) => void loadSuppliers().then(() => { setSupplierId(id); setAdding(undefined) })} />}
+      {adding === 'item' && <ItemForm start={{ mode: 'new' }} onClose={() => setAdding(undefined)}
+        onCreated={(id) => void call('items.get', { id }).then((item) => { setAdding(undefined); add(item) })} />}
+      {/* Hidden, not removed, so the half-entered purchase survives a quick add */}
+      <div ref={root} onKeyDown={keys} className={adding ? 'hidden' : 'space-y-4'}>
+        <h2 className="text-lg font-semibold">New purchase</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="mb-1 block font-semibold">Supplier</span>
+            <select autoFocus aria-label="Supplier" className={`${INPUT} w-64 py-2`} value={supplierId ?? ''} onChange={(e) => setSupplierId(Number(e.target.value) || undefined)}>
+              <option value="">Choose…</option>
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <Button plain onClick={() => setAdding('supplier')}>New supplier</Button>
+          <Field label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Field label="Their bill no. (optional)" value={invoice} maxLength={40} onChange={(e) => setInvoice(e.target.value)} />
+        </div>
+        <div className="flex gap-2">
+          <ItemPicker inputRef={picker} onPick={add} />
+          <Button plain onClick={() => setAdding('item')}>New item</Button>
+        </div>
+        <table className="w-full text-left">
+          <thead><tr className="border-b border-rule">
+            <th className="py-2">Item</th><th>In stock</th><th>Quantity</th><th>Cost per piece</th><th className="text-right">Total</th><th />
+          </tr></thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.itemId} className="border-b border-rule">
+                <td className="py-1.5">{l.label}</td><td>{l.stock}</td>
+                <td><input aria-label={`Quantity of ${l.label}`} data-cell={`qty-${l.itemId}`} inputMode="numeric" value={l.qty}
+                  className={`${INPUT} w-24`} onChange={(e) => edit(l.itemId, { qty: e.target.value })} /></td>
+                <td><input aria-label={`Cost of ${l.label}`} data-cell={`cost-${l.itemId}`} inputMode="decimal" value={l.cost}
+                  className={`${INPUT} w-32`} onChange={(e) => edit(l.itemId, { cost: e.target.value })} /></td>
+                <td className="text-right">{formatMoney(lineTotal(l))}</td>
+                <td className="text-right"><button type="button" className="underline" onClick={() => setLines((all) => all.filter((x) => x.itemId !== l.itemId))}>Remove</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="text-right text-xl font-semibold" data-testid="total">Total: Rs. {formatMoney(total)}</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Paid now (Rs.)" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} />
+          <select aria-label="Paid by" className={`${INPUT} py-2`} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            {METHODS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+          <div className="grow"><Field label="Note (optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></div>
+        </div>
+        {supplier && <p>Now: {balanceText(supplier.balancePaisa)}. After saving: {balanceText(supplier.balancePaisa + total - paidPaisa)}.</p>}
+        {askCost && (
+          <div role="alert" className="space-y-2 rounded border border-cover bg-amber-100 p-3">
+            <p>A line has cost 0. Those pieces will count as free and raise the profit.</p>
+            <div className="flex gap-2">
+              <Button onClick={() => void save(true)}>Save with cost 0</Button>
+              <Button plain onClick={() => setAskCost(false)}>Go back</Button>
+            </div>
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Button disabled={busy} onClick={() => void save()}>Save purchase</Button>
+          <Button plain onClick={onCancel}>Cancel</Button>
+        </div>
+        <p className="text-sm">Enter: quantity, cost, next item. Ctrl+Enter: save.</p>
+      </div>
+    </>
+  )
+}

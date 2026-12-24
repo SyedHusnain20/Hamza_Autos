@@ -2,7 +2,8 @@ import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
 import type { ItemDetail, ItemMovement, ItemRow, Master } from './items'
-import { itemInput, itemUpdate, masterKind } from './schemas/documents'
+import type { PurchaseDetail, PurchaseRow, Statement, SupplierDetail, SupplierRow } from './purchases'
+import { documentVoidInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, purchaseInput } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
@@ -48,7 +49,17 @@ export const inputs = {
   'items.update': itemUpdate,
   'items.archive': z.strictObject({ id, archived: z.boolean() }),
   'items.delete': z.strictObject({ id }),
-  'items.movements': z.strictObject({ id })
+  'items.movements': z.strictObject({ id }),
+  'suppliers.list': z.strictObject({ archived: z.boolean() }),
+  'suppliers.get': z.strictObject({ id }),
+  'suppliers.create': partyInput,
+  'suppliers.update': partyUpdate,
+  'suppliers.archive': z.strictObject({ id, archived: z.boolean() }),
+  'suppliers.statement': z.strictObject({ id }),
+  'purchases.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), supplierId: id.optional(), text: z.string().max(100) }),
+  'purchases.get': z.strictObject({ id }),
+  'purchases.create': purchaseInput,
+  'purchases.void': documentVoidInput
 } satisfies Record<Channel, z.ZodType>
 
 export type Settings = z.infer<typeof settingsInput>
@@ -80,6 +91,16 @@ export interface Outputs {
   'items.archive': null
   'items.delete': null
   'items.movements': ItemMovement[]
+  'suppliers.list': SupplierRow[]
+  'suppliers.get': SupplierDetail
+  'suppliers.create': { id: number }
+  'suppliers.update': null
+  'suppliers.archive': null
+  'suppliers.statement': Statement
+  'purchases.list': PurchaseRow[]
+  'purchases.get': PurchaseDetail
+  'purchases.create': { id: number }
+  'purchases.void': null
 }
 
 export type Reply<T> = { ok: true; data: T } | { ok: false; code: ErrorCode | 'UNEXPECTED'; message: string }

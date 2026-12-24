@@ -11,7 +11,10 @@ import { changePassword, checkPassword, hasPassword, recover, replaceRecoveryCod
 import { assertBackupFolders, backupTo, checkBackup, listBackups, snapshot } from './services/backup'
 import { write } from './services/db'
 import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem } from './services/items'
-import { archiveMaster, createItem, createMaster, listMasters, renameMaster } from './services/masters'
+import { archiveMaster, createItem, createMaster, createParty, listMasters, renameMaster } from './services/masters'
+import { statement } from './services/ledger'
+import { createPurchase, getPurchase, listPurchases, voidPurchase } from './services/purchases'
+import { archiveSupplier, getSupplier, listSuppliers, updateSupplier } from './services/suppliers'
 import { getSetting, readSettings, saveSettings, setSetting } from './services/settings'
 
 export interface Dialogs { folder: () => Promise<string | null>; backupFile: () => Promise<string | null> }
@@ -117,7 +120,17 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'items.update': (item) => { updateItem(db, item); return null },
     'items.archive': ({ id, archived }) => { archiveItem(db, id, archived); return null },
     'items.delete': ({ id }) => { deleteItem(db, id); return null },
-    'items.movements': ({ id }) => itemMovements(db, id)
+    'items.movements': ({ id }) => itemMovements(db, id),
+    'suppliers.list': ({ archived }) => listSuppliers(db, archived),
+    'suppliers.get': ({ id }) => getSupplier(db, id),
+    'suppliers.create': (p) => ({ id: createParty(db, 'suppliers', p) }),
+    'suppliers.update': (p) => { updateSupplier(db, p); return null },
+    'suppliers.archive': ({ id, archived }) => { archiveSupplier(db, id, archived); return null },
+    'suppliers.statement': ({ id }) => statement(db, 'supplier', id),
+    'purchases.list': (filter) => listPurchases(db, filter),
+    'purchases.get': ({ id }) => getPurchase(db, id),
+    'purchases.create': (p) => ({ id: createPurchase(db, p) }),
+    'purchases.void': (p) => { voidPurchase(db, p); return null }
   }
 
   return {

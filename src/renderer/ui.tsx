@@ -1,4 +1,4 @@
-import { Component, createContext, useContext, useState, type ComponentProps, type ReactNode } from 'react'
+import { Component, createContext, useContext, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import type { Channel } from '../shared/channels'
 import type { Api, Outputs, inputs } from '../shared/ipc'
 import type { z } from 'zod'
@@ -15,9 +15,13 @@ const FRIENDLY: Record<string, string> = {
   WRONG_PASSWORD: 'That password is not correct.',
   WRONG_RECOVERY_CODE: 'That recovery code is not correct.',
   ITEM_DUPLICATE: 'An item with this name, company and code already exists. Check the archived items too.',
-  NAME_DUPLICATE: 'That name already exists. It may be archived: restore it from the list on the Items screen.',
+  NAME_DUPLICATE: 'That name already exists. Check the archived ones too.',
   ITEM_HAS_STOCK: 'This item still has stock, so it cannot be archived.',
   ITEM_IN_USE: 'This item has stock history, so it cannot be deleted. Archive it when its stock is zero.',
+  PAID_TOO_MUCH: 'The amount paid is more than the purchase total.',
+  PARTY_HAS_BALANCE: 'There is still a balance on this khata, so it cannot be archived.',
+  PURCHASE_HAS_RETURNS: 'This purchase has returns. Void the returns first.',
+  ALREADY_VOIDED: 'This entry is already voided.',
   NOT_ALLOWED: 'The app is locked. Close it and open it again.',
   BACKUP_INVALID: 'This file is not a usable backup. Choose another one.',
   BACKUP_FOLDER_BAD: 'Choose backup folders that exist, are different from each other and are outside the app’s own data folder.'
@@ -50,8 +54,11 @@ export function Toasts({ children }: { children: ReactNode }) {
 export function useAction() {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  // A ref, so that a quick second key press cannot save the same entry twice
+  const lock = useRef(false)
   const run = async (action: () => Promise<unknown>, done?: string) => {
-    if (busy) return
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     try {
       await action()
@@ -59,6 +66,7 @@ export function useAction() {
     } catch (e) {
       toast((e as Error).message, true)
     } finally {
+      lock.current = false
       setBusy(false)
     }
   }
