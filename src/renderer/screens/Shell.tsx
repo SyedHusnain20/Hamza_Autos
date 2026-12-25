@@ -4,6 +4,7 @@ import { ErrorBoundary } from '../ui'
 import { ItemsScreen } from './items/ItemsScreen'
 import { PurchasesScreen } from './purchases/PurchasesScreen'
 import { PartiesScreen } from './parties/PartiesScreen'
+import { PaymentsScreen } from './payments/PaymentsScreen'
 import { SalesScreen } from './sales/SalesScreen'
 import { SettingsScreen } from './SettingsScreen'
 
@@ -81,6 +82,7 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
               : id === 'suppliers' ? <PartiesScreen type="supplier" />
               : id === 'customers' ? <PartiesScreen type="customer" />
               : id === 'sales' ? <SalesScreen />
+              : id === 'payments' ? <PaymentsScreen />
               : <p>This screen is built in Phase {phase}.</p>}
           </ErrorBoundary>
         </main>

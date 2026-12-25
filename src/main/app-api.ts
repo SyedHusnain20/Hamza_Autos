@@ -16,6 +16,8 @@ import { statement } from './services/ledger'
 import { createPurchase, getPurchase, listPurchases, voidPurchase } from './services/purchases'
 import { createAdjustment } from './services/adjustments'
 import { billHtml } from './services/bill'
+import { createPayment, listPayments, voidPayment } from './services/payments'
+import { statementHtml } from './services/statement'
 import { archiveParty, assertNotWalkIn, getParty, listParties, updateParty } from './services/parties'
 import { costLines, createSale, getSale, listSales, voidSale } from './services/sales'
 import { getSetting, readSettings, saveSettings, setSetting } from './services/settings'
@@ -87,7 +89,16 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
 
   const bill = (id: number) => billHtml(getSale(db, id), readSettings(db))
 
+  const sheet = ({ type, id, from, to }: z.output<(typeof inputs)['statements.print']>) =>
+    statementHtml(type, getParty(db, type, id), statement(db, type, id, from, to), readSettings(db), from, to)
+
   const handlers: Handlers = {
+    'payments.list': ({ text }) => listPayments(db, text),
+    'payments.create': (p) => ({ id: createPayment(db, p) }),
+    'payments.void': (p) => { voidPayment(db, p); return null },
+    'statements.print': async (r) => { await printer.print(sheet(r)); return null },
+    'statements.pdf': (r) => printer.pdf(sheet(r), `statement-${r.type}-${r.id}.pdf`),
+    'statements.png': async (r) => { await printer.png(sheet(r)); return null },
     'auth.status': () => ({
       state: state(), shopName: getSetting(db, 'business_name'),
       lastBackup: getSetting(db, 'last_backup_date'), backupWarning: getSetting(db, 'backup_warning')
@@ -138,7 +149,7 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'suppliers.create': (p) => ({ id: createParty(db, 'suppliers', p) }),
     'suppliers.update': (p) => { updateParty(db, 'supplier', p); return null },
     'suppliers.archive': ({ id, archived }) => { archiveParty(db, 'supplier', id, archived); return null },
-    'suppliers.statement': ({ id }) => statement(db, 'supplier', id),
+    'suppliers.statement': ({ id, from, to }) => statement(db, 'supplier', id, from, to),
     'purchases.list': (filter) => listPurchases(db, filter),
     'purchases.get': ({ id }) => getPurchase(db, id),
     'purchases.create': (p) => ({ id: createPurchase(db, p) }),
@@ -148,7 +159,7 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'customers.create': (p) => ({ id: createParty(db, 'customers', p) }),
     'customers.update': (p) => { updateParty(db, 'customer', p); return null },
     'customers.archive': ({ id, archived }) => { archiveParty(db, 'customer', id, archived); return null },
-    'customers.statement': ({ id }) => { assertNotWalkIn(db, 'customer', id); return statement(db, 'customer', id) },
+    'customers.statement': ({ id, from, to }) => { assertNotWalkIn(db, 'customer', id); return statement(db, 'customer', id, from, to) },
     'sales.list': (filter) => listSales(db, filter),
     'sales.get': ({ id }) => getSale(db, id),
     'sales.preview': ({ lines }) => costLines(db, lines).map((l) => l.cost),

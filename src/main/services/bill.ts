@@ -2,8 +2,8 @@ import type { Settings } from '../../shared/ipc'
 import { formatMoney } from '../../shared/money'
 import type { SaleDetail } from '../../shared/sales'
 
-const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const balance = (paisa: number) => (paisa < 0 ? `${formatMoney(-paisa)} (advance)` : formatMoney(paisa))
+export const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export const balance = (paisa: number) => (paisa < 0 ? `${formatMoney(-paisa)} (advance)` : formatMoney(paisa))
 
 /** The A4 bill. It is built only from printable fields: cost and profit must never appear. */
 export function billHtml(sale: SaleDetail, shop: Settings): string {

@@ -2,7 +2,9 @@ import type { Database } from 'better-sqlite3'
 import type { z } from 'zod'
 import { DomainError } from '../../shared/errors'
 import { paymentInput, voidInput } from '../../shared/schemas/documents'
-import { audit, nextDocNo, one, run, sum, write } from './db'
+import { partyBalance } from './ledger'
+import type { PaymentRow } from '../../shared/parties'
+import { all, audit, nextDocNo, one, run, sum, write } from './db'
 
 /** Inserts a payment. Callers must already be inside write(). */
 export function insertPayment(db: Database, p: z.output<typeof paymentInput>): number {
@@ -36,6 +38,11 @@ export function createPayment(db: Database, input: z.input<typeof paymentInput>)
   return write(db, () => {
     // Walk-in has no khata; its money moves only with a sale or a return
     if (p.partyType === 'customer' && isWalkIn(db, p.partyId)) throw new DomainError('WALK_IN_NO_PAYMENT')
+    if (one<{ a: number }>(db, `SELECT archived a FROM ${p.partyType}s WHERE id = ?`, p.partyId).a) throw new DomainError('ARCHIVED', 'This khata is archived. Restore it first.')
+    // A refund can only give back an advance
+    const refund = p.direction === (p.partyType === 'customer' ? 'out' : 'in')
+    if (refund && p.saleId === undefined && p.purchaseId === undefined && p.amountPaisa > -partyBalance(db, p.partyType, p.partyId))
+      throw new DomainError('REFUND_TOO_MUCH', 'The refund is more than the advance held.')
     if (p.saleId !== undefined) {
       const s = one<{ c: number; status: string }>(db, 'SELECT customer_id c, status FROM sales WHERE id = ?', p.saleId)
       if (p.partyType !== 'customer' || s.c !== p.partyId || s.status !== 'posted') throw new DomainError('LINK_MISMATCH')
@@ -51,9 +58,24 @@ export function createPayment(db: Database, input: z.input<typeof paymentInput>)
 export function voidPayment(db: Database, input: z.input<typeof voidInput>): void {
   const { id, reason } = voidInput.parse(input)
   write(db, () => {
-    const p = one<{ status: string; c: number | null }>(db, 'SELECT status, customer_id c FROM payments WHERE id = ?', id)
+    const p = one<{ status: string; c: number | null; s: number | null; r: number | null }>(db, 'SELECT status, customer_id c, supplier_id s, sale_return_id r FROM payments WHERE id = ?', id)
     if (p.status === 'voided') throw new DomainError('ALREADY_VOIDED')
     if (p.c !== null && isWalkIn(db, p.c)) throw new DomainError('WALK_IN_NO_PAYMENT')
+    if (p.r !== null) throw new DomainError('REFUND_OF_RETURN', 'This refund belongs to a sale return. Void the return instead.')
     markVoided(db, 'payments', id, reason)
+    const [type, party] = p.c !== null ? ['customer', p.c] as const : ['supplier', p.s!] as const
+    // Money must never sit on a hidden record
+    if (partyBalance(db, type, party) !== 0) run(db, `UPDATE ${type}s SET archived = 0 WHERE id = ?`, party)
   })
+}
+
+export function listPayments(db: Database, text: string): PaymentRow[] {
+  return all<PaymentRow>(db, `SELECT p.id, p.doc_no docNo, p.business_date date, p.direction,
+    CASE WHEN p.customer_id IS NULL THEN 'supplier' ELSE 'customer' END partyType, coalesce(c.name, s.name) party,
+    p.amount_paisa amountPaisa, p.method, coalesce(p.note, '') note, p.status = 'voided' voided, sa.doc_no bill,
+    p.sale_return_id IS NOT NULL ofReturn, coalesce(c.is_walk_in, 0) walkIn
+    FROM payments p LEFT JOIN customers c ON c.id = p.customer_id LEFT JOIN suppliers s ON s.id = p.supplier_id
+    LEFT JOIN sales sa ON sa.id = p.sale_id
+    WHERE instr(lower(p.doc_no || ' ' || coalesce(c.name, s.name) || ' ' || coalesce(p.note, '')), ?) > 0
+    ORDER BY p.business_date DESC, p.id DESC LIMIT 500`, text.trim().toLowerCase())
 }

@@ -2,10 +2,10 @@ import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
 import type { ItemDetail, ItemMovement, ItemRow, Master } from './items'
-import type { PartyDetail, PartyRow } from './parties'
+import type { PartyDetail, PartyRow, PaymentRow } from './parties'
 import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
 import type { SaleDetail, SaleRow } from './sales'
-import { adjustmentInput, documentVoidInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, purchaseInput, saleInput, salePreviewInput } from './schemas/documents'
+import { adjustmentInput, documentVoidInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
@@ -24,7 +24,18 @@ export const settingsInput = z.strictObject({
   backupFolder2: folder
 })
 
+const range = z.strictObject({ id, from: z.iso.date().optional(), to: z.iso.date().optional() })
+const ordered = (r: { from?: string | undefined; to?: string | undefined }) => !r.from || !r.to || r.from <= r.to
+const statementRange = range.refine(ordered, 'The start date is after the end date')
+const statementDoc = range.extend({ type: z.enum(['customer', 'supplier']) }).refine(ordered, 'The start date is after the end date')
+
 export const inputs = {
+  'payments.list': z.strictObject({ text: z.string().max(100) }),
+  'payments.create': paymentInput.omit({ saleId: true, purchaseId: true }),
+  'payments.void': voidInput,
+  'statements.print': statementDoc,
+  'statements.pdf': statementDoc,
+  'statements.png': statementDoc,
   'auth.status': z.undefined(),
   'auth.unlock': z.strictObject({ password: z.string().max(100) }),
   'auth.recover': z.strictObject({ code: z.string().max(40), next: password }),
@@ -57,7 +68,7 @@ export const inputs = {
   'suppliers.create': partyInput,
   'suppliers.update': partyUpdate,
   'suppliers.archive': z.strictObject({ id, archived: z.boolean() }),
-  'suppliers.statement': z.strictObject({ id }),
+  'suppliers.statement': statementRange,
   'purchases.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), supplierId: id.optional(), text: z.string().max(100) }),
   'purchases.get': z.strictObject({ id }),
   'purchases.create': purchaseInput,
@@ -67,7 +78,7 @@ export const inputs = {
   'customers.create': partyInput,
   'customers.update': partyUpdate,
   'customers.archive': z.strictObject({ id, archived: z.boolean() }),
-  'customers.statement': z.strictObject({ id }),
+  'customers.statement': statementRange,
   'sales.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), customerId: id.optional(), text: z.string().max(100) }),
   'sales.get': z.strictObject({ id }),
   'sales.preview': salePreviewInput,
@@ -84,6 +95,12 @@ export interface BackupFile { path: string; name: string; folder: string }
 export interface Status { state: 'setup' | 'locked' | 'unlocked'; shopName: string; lastBackup: string; backupWarning: string }
 
 export interface Outputs {
+  'payments.list': PaymentRow[]
+  'payments.create': { id: number }
+  'payments.void': null
+  'statements.print': null
+  'statements.pdf': string | null
+  'statements.png': null
   'auth.status': Status
   'auth.unlock': null
   'auth.recover': { recoveryCode: string }

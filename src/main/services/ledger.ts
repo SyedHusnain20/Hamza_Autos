@@ -29,8 +29,8 @@ export function statement(db: Database, type: PartyType, partyId: number, from =
   const party = one<{ o: number }>(db, `SELECT opening_balance_paisa o FROM ${type}s WHERE id = ?`, partyId)
   const opening = party.o + sum(db, `SELECT sum(amount) FROM (${EFFECTS[type]}) WHERE party = ? AND date < ?`, partyId, from)
   let balance = opening
-  const rows = all<{ date: string; docNo: string; amount: number }>(db,
-    `SELECT date, docNo, amount FROM (${EFFECTS[type]}) WHERE party = ? AND date BETWEEN ? AND ? ORDER BY date, at, substr(docNo, 1, 2) IN ('RC', 'PV'), docNo`,
+  const rows = all<{ date: string; docNo: string; amount: number; method: string | null }>(db,
+    `SELECT date, docNo, amount, (SELECT method FROM payments WHERE doc_no = docNo) method FROM (${EFFECTS[type]}) WHERE party = ? AND date BETWEEN ? AND ? ORDER BY date, at, substr(docNo, 1, 2) IN ('RC', 'PV'), docNo`,
     partyId, from, to).map((r) => ({ ...r, balance: (balance += r.amount) }))
   return { opening, rows, closing: balance }
 }

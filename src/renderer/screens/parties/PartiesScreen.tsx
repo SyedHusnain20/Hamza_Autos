@@ -1,24 +1,22 @@
 import { useEffect, useState } from 'react'
 import { formatMoney } from '../../../shared/money'
-import type { PartyDetail, PartyRow, PartyType } from '../../../shared/parties'
+import { ENTRY, type PartyDetail, PartyRow, PartyType } from '../../../shared/parties'
 import type { Statement } from '../../../shared/purchases'
 import { businessDate } from '../../../shared/time'
 import { Button, call, useAction, useToast } from '../../ui'
 import { INPUT, balanceText } from '../purchases/common'
 import { PartyForm } from './PartyForm'
 
-const KIND: Record<PartyType, Record<string, string>> = {
-  supplier: { PU: 'Purchase', PV: 'Paid', RC: 'Refund received', PR: 'Returned goods' },
-  customer: { SL: 'Sale', RC: 'Received', PV: 'Refund paid', SR: 'Returned goods' }
-}
-
 function Khata({ type, id, onBack }: { type: PartyType; id: number; onBack: () => void }) {
   const [data, setData] = useState<{ party: PartyDetail; statement: Statement }>()
   const [editing, setEditing] = useState(false)
+  const [range, setRange] = useState({ from: '', to: '' })
   const toast = useToast()
-  const { run } = useAction()
-  const load = async () => setData({ party: await call(`${type}s.get`, { id }), statement: await call(`${type}s.statement`, { id }) })
-  useEffect(() => { load().catch((e: Error) => toast(e.message, true)) }, [id])
+  const { busy, run } = useAction()
+  const dates = { ...(range.from && { from: range.from }), ...(range.to && { to: range.to }) }
+  const doc = { type, id, ...dates }
+  const load = async () => setData({ party: await call(`${type}s.get`, { id }), statement: await call(`${type}s.statement`, { id, ...dates }) })
+  useEffect(() => { load().catch((e: Error) => toast(e.message, true)) }, [id, range])
   if (!data) return null
   const { party, statement } = data
   if (editing) return <PartyForm type={type} party={party} onCancel={() => setEditing(false)}
@@ -38,6 +36,13 @@ function Khata({ type, id, onBack }: { type: PartyType; id: number; onBack: () =
         }, party.archived ? 'Restored' : 'Archived')}>{party.archived ? 'Restore' : 'Archive'}</Button>
         <Button plain onClick={onBack}>Back to {type}s</Button>
       </div>
+      <div className="flex flex-wrap items-end gap-2">
+        {(['from', 'to'] as const).map((k) => <label key={k}>{k === 'from' ? 'From' : 'To'} <input type="date" className={INPUT} value={range[k]}
+          onChange={(e) => setRange({ ...range, [k]: e.target.value })} /></label>)}
+        <Button disabled={busy} onClick={() => void run(() => call('statements.print', doc))}>Print statement</Button>
+        <Button plain disabled={busy} onClick={() => void run(async () => { const file = await call('statements.pdf', doc); if (file) toast(`Saved ${file}`) })}>Save PDF</Button>
+        <Button plain disabled={busy} onClick={() => void run(() => call('statements.png', doc), 'Picture copied. Paste it in WhatsApp with Ctrl+V.')}>Copy as picture</Button>
+      </div>
       <table className="w-full text-left">
         <thead><tr className="border-b border-rule">
           <th className="py-2">Date</th><th>Entry</th><th>Number</th><th className="text-right">Amount</th><th className="text-right">Balance</th>
@@ -47,7 +52,7 @@ function Khata({ type, id, onBack }: { type: PartyType; id: number; onBack: () =
             <td className="text-right">{formatMoney(statement.opening)}</td></tr>
           {statement.rows.map((r) => (
             <tr key={r.docNo} className="border-b border-rule">
-              <td className="py-1.5">{r.date}</td><td>{KIND[type][r.docNo.slice(0, 2)] ?? ''}</td><td>{r.docNo}</td>
+              <td className="py-1.5">{r.date}</td><td>{ENTRY[type][r.docNo.slice(0, 2)] ?? ''}{r.method ? ` (${r.method})` : ''}</td><td>{r.docNo}</td>
               <td className="text-right">{r.amount > 0 ? '+' : ''}{formatMoney(r.amount)}</td>
               <td className="text-right">{formatMoney(r.balance)}</td>
             </tr>

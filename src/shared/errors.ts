@@ -6,7 +6,7 @@ export type ErrorCode =
   | 'PURCHASE_HAS_RETURNS' | 'PURCHASE_HAS_PAYMENT' | 'VOID_WOULD_GO_NEGATIVE' | 'LINK_MISMATCH'
   | 'ITEM_HAS_STOCK' | 'ITEM_IN_USE'
   | 'ARCHIVED' | 'PAID_TOO_MUCH' | 'PARTY_HAS_BALANCE'
-  | 'WALK_IN_FIXED' | 'OPENING_TOO_MANY' | 'PRINT_FAILED'
+  | 'WALK_IN_FIXED' | 'OPENING_TOO_MANY' | 'PRINT_FAILED' | 'REFUND_TOO_MUCH' | 'REFUND_OF_RETURN'
 
 export class DomainError extends Error {
   constructor(readonly code: ErrorCode, message: string = code) {

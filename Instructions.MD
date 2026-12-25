@@ -1,95 +1,67 @@
-# Auto Parts Khata: Phase 7 (Customers and Sales)
+# Auto Parts Khata: Phase 8 (Payments and Party Khata)
 
-## Changes in Phase 7
+## Changes in Phase 8
 
 **What was built**
-- **Customers:** add, edit, archive, opening balance, khata with running balance. Customers with a balance and no activity for 30 days are grouped under "Inactive, balance due".
-- **Sales:** item search (stock and last sold price), live cost and profit, below-cost warning, bill discount, amount received, walk-in pays in full.
-- **Out of stock:** "Add purchase" and "Fix stock" buttons without losing the half-entered sale.
-- **Fix stock:** also on the Items screen.
-- **Bill:** Print A4, Save PDF, Copy as picture. No cost or profit on it.
-- Sales list, sale view and void.
+- Payments screen: received, paid, refund to customer, refund from supplier; search; void with a reason.
+- Khata: date range, payment method, statement Print, Save PDF, Copy as picture. Typed notes are not on the statement.
 
 **Your decisions**
-- 4b: voiding an overpaid sale gives back only the bill amount.
-- 5b: new Fix stock reason "Opening entry mistake". It does not touch profit.
-- 6: a reprinted bill shows the previous balance from the day it was made.
-- 7: discount on the whole bill only; cheques are recorded as cash or bank.
-- 8: backup names include the time, so no backup replaces another. All copies of the latest 30 backup days are kept, plus the last one of each older month.
-- 1, 2, 3 were already built this way.
+- Paying more than is due becomes an advance, after a warning.
+- A refund cannot be more than the advance.
+- Money received on a bill can be voided, with a warning about the reprinted bill.
+- A sale return's refund is voided only with its return.
+- Payments apply to the party's balance, not to a bill.
+- Phase 7 choices kept.
 
-**Files added:** `migrations/0004_sales_screen.sql`, `printer.ts`, `services/bill.ts`, `services/parties.ts`, `shared/parties.ts`, `shared/sales.ts`, `screens/sales/`, `screens/parties/`, `screens/items/FixStock.tsx`, `tests/unit/sales.test.ts`, `tests/e2e/sales.spec.ts`, `docs/phase-7-notes.md`
-**Files deleted:** `src/main/services/suppliers.ts`, `screens/purchases/SupplierForm.tsx`, `screens/purchases/SuppliersScreen.tsx` (replaced by the shared customer and supplier screens)
-**New packages:** none
-**Database migration:** 0004. It runs on first start and first writes `khata.db.before-v4.bak`. After that, the Phase 6 app cannot open the data.
+**Also fixed:** archived parties take no new payment; voiding a payment restores an archived party that now has a balance.
 
-**Choices I made (tell me if any is wrong)**
-- "Previous balance" is the balance at the moment of saving, even for a back-dated sale.
-- A sale dated other than today asks for confirmation.
-- "Opening entry mistake" uses the opening cost, and cannot remove more than was entered as opening stock. It fixes quantity only, not a wrong cost.
-- Archived items cannot get stock through Fix stock. A void that returns stock or a balance restores the archived record.
-- The supplier and customer lists now show the most recent activity first.
+**Choice I made:** a payment not dated today asks for confirmation, like a sale.
 
-**Not finished**
-- Leaving the Sales screen loses a half-entered sale (warning comes in Phase 12).
-- Sale returns screen (Phase 10), payments screen (Phase 8).
+**Files added:** `services/statement.ts`, `screens/payments/PaymentsScreen.tsx`, `tests/unit/payments.test.ts`, `docs/phase-8-notes.md`
+**Files changed:** `app-api.ts`, `services/bill.ts`, `services/ledger.ts`, `services/payments.ts`, `Shell.tsx`, `PartiesScreen.tsx`, `shared/` (channels, errors, ipc, parties, purchases), `tests/e2e/sales.spec.ts`
+**Files deleted:** none. **New packages:** none. **Database migration:** none.
+
+**Not finished:** sale returns still have no screen (Phase 10). Statement printing on a real printer is untested.
 
 ## How to run the app
 
-Close the app first. Your data stays in the Windows app data folder.
-
-If you copy the zip over your Git folder, delete the three old files too:
+Close the app. Unzip into a new folder; keep the old folder until you are happy. Your data is in the app-data folder, so it stays.
 
 ```powershell
-git rm src/main/services/suppliers.ts src/renderer/screens/purchases/SupplierForm.tsx src/renderer/screens/purchases/SuppliersScreen.tsx
-```
-
-Then:
-
-```powershell
+cd <new folder>
 npm ci
 npm run setup
 npm run dev
 ```
 
-**Sales** and **Customers** in the sidebar now open real screens.
+The lock screen appears, and **Payments** in the sidebar now opens a list.
 
 ## How to test the app
 
 ```powershell
-npm test            # 55 tests pass
-npm run typecheck
-npm run lint
+npm test            # 58 pass
+npm run typecheck   # no errors
+npm run lint        # no errors
 npm run build
-npm run test:e2e    # 4 tests pass (run after build)
+npm run test:e2e    # 4 pass
 ```
 
-Use made-up data.
-
-| # | Do this | Expected |
-|---|---|---|
-| 1 | Customers, new "Ali", opening balance 5,000. | "Owes us Rs. 5,000". |
-| 2 | Sales, New sale, Ali, add an item costing 100: quantity 2, price 1,000, received 4,000. | Extra 2,000 goes against the old balance; after saving he owes 3,000. |
-| 3 | Print A4, Save PDF, Copy as picture (paste into WhatsApp Web). | Previous 5,000, This bill 2,000, Paid 4,000, New 3,000. No cost or profit. |
-| 4 | Void it, "Give back Rs. 2,000". | Marked VOID, stock back, Ali owes 3,000. |
-| 5 | Type a price below cost. | Line turns red, "Below cost". Saving is still allowed. |
-| 6 | Add an item with 0 stock. | "Out of stock" with Add purchase and Fix stock. |
-| 7 | Walk-in sale. | No received box; paid in full. |
-| 8 | New item with 100 pieces at 100. Fix stock: remove 90, "Opening entry mistake". | 10 left, value 1,000. |
-| 9 | Settings, Back up now twice. | Two entries with times. |
-| 10 | Make a bill with 40 or more lines and save as PDF. | Shop header repeats on page 2. |
+Manual steps (use a new test customer with opening balance 5,000):
+1. Payments, New payment, receive 1,000. The khata shows "Owes us Rs. 4,000".
+2. Receive 5,000. A warning says Rs. 1,000 will be an advance. Save anyway.
+3. Refund 1,500 to the customer. It is refused. Refund 1,000: it saves and nothing is due.
+4. Void the 1,000 refund. The khata shows an advance of Rs. 1,000.
+5. Make a sale with money received, then void that payment. The bill warning appears.
+6. In the khata, set From and To, then Print statement, Save PDF and Copy as picture.
 
 ## Commit message
 
 ```
-feat(sales): add customers, sales entry and A4 bill
+feat(payments): add payments screen and party statements
 
-- add customer list, form and khata
-- add sale entry with live cost, profit and stock guard
-- add bill print, PDF and picture copy
-- refund only the bill amount when voiding an overpaid sale
-- add fix stock dialog and opening entry mistake reason
-- keep the previous balance shown on each bill
-- add time to backup file names
-- add migration 0004 and tests
+- record and void receipts, payments and refunds
+- refuse refunds above the advance and payments to archived parties
+- keep sale return refunds tied to their return
+- add statement date range, print, PDF and picture
 ```
