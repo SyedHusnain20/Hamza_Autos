@@ -12,7 +12,9 @@ import { assertBackupFolders, backupTo, checkBackup, listBackups, snapshot } fro
 import { write } from './services/db'
 import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem } from './services/items'
 import { archiveMaster, createItem, createMaster, createParty, listMasters, renameMaster } from './services/masters'
-import { statement } from './services/ledger'
+import { profitAndLoss, statement } from './services/ledger'
+import { balances, closeDay, getDashboard, getDay } from './services/daybook'
+import { archiveCategory, createCategory, createExpense, listCategories, listExpenses, renameCategory, voidExpense } from './services/expenses'
 import { createPurchase, getPurchase, listPurchases, voidPurchase } from './services/purchases'
 import { createAdjustment } from './services/adjustments'
 import { billHtml } from './services/bill'
@@ -168,7 +170,19 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'adjustments.create': (p) => ({ id: createAdjustment(db, p) }),
     'bills.print': async ({ id }) => { await printer.print(bill(id)); return null },
     'bills.pdf': ({ id }) => printer.pdf(bill(id), `${getSale(db, id).docNo}.pdf`),
-    'bills.png': async ({ id }) => { await printer.png(bill(id)); return null }
+    'bills.png': async ({ id }) => { await printer.png(bill(id)); return null },
+    'expenseCategories.list': () => listCategories(db),
+    'expenseCategories.create': ({ name }) => ({ id: createCategory(db, name) }),
+    'expenseCategories.rename': ({ id, name }) => { renameCategory(db, id, name); return null },
+    'expenseCategories.archive': ({ id, archived }) => { archiveCategory(db, id, archived); return null },
+    'expenses.list': (filter) => listExpenses(db, filter),
+    'expenses.create': (p) => ({ id: createExpense(db, p) }),
+    'expenses.void': (p) => { voidExpense(db, p); return null },
+    'ledger.day': ({ date }) => getDay(db, date),
+    'ledger.closeDay': (p) => { closeDay(db, p); return null },
+    'ledger.profitAndLoss': ({ from, to }) => profitAndLoss(db, from, to),
+    'ledger.balances': () => balances(db),
+    'dashboard.get': () => getDashboard(db)
   }
 
   return {

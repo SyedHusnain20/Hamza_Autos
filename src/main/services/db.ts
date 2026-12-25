@@ -24,6 +24,6 @@ export function nextDocNo(db: Database, kind: keyof typeof PREFIX): string {
   return `${PREFIX[kind]}-${String(n).padStart(6, '0')}`
 }
 
-export function audit(db: Database, action: string, entity: string, entityId: number, details: string) {
+export function audit(db: Database, action: string, entity: string, entityId: number | null, details: string) {
   run(db, 'INSERT INTO audit_log (at, action, entity, entity_id, details) VALUES (?,?,?,?,?)', Date.now(), action, entity, entityId, details)
 }

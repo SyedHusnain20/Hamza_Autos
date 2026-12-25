@@ -31,6 +31,7 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
   const [method, setMethod] = useState<'cash' | 'bank' | 'wallet'>('cash')
   const [adding, setAdding] = useState<'supplier' | 'item'>()
   const [askCost, setAskCost] = useState(false)
+  const [askDate, setAskDate] = useState(false)
   const [focus, setFocus] = useState<number>()
   const picker = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -55,13 +56,13 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
       : [...all, { itemId: item.id, label: `${item.name} - ${item.company} - ${item.code}`, stock: item.qty, qty: '', cost: '' }])
     setFocus(item.id)
   }
-  const edit = (itemId: number, part: Partial<Line>) => { setAskCost(false); setLines((all) => all.map((l) => (l.itemId === itemId ? { ...l, ...part } : l))) }
+  const edit = (itemId: number, part: Partial<Line>) => { setAskCost(false); setAskDate(false); setLines((all) => all.map((l) => (l.itemId === itemId ? { ...l, ...part } : l))) }
 
   const total = lines.reduce((t, l) => t + lineTotal(l), 0)
   const paidPaisa = parseMoney(paid.trim() || '0') ?? 0
   const supplier = suppliers.find((s) => s.id === supplierId)
 
-  const save = (zeroCostConfirmed = false) => run(async () => {
+  const save = (zeroCostConfirmed = false, dateConfirmed = false) => run(async () => {
     if (!supplierId) throw new Error('Choose the supplier.')
     if (!date) throw new Error('Enter the date.')
     if (!lines.length) throw new Error('Add at least one item.')
@@ -72,6 +73,8 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
     })
     const paidNow = money(paid, 'Paid now')
     if (!zeroCostConfirmed && input.some((l) => l.unitCostPaisa === 0)) return setAskCost(true)
+    setAskCost(false)
+    if (!dateConfirmed && date !== businessDate()) return setAskDate(true)
     const { id } = await call('purchases.create', {
       supplierId, businessDate: date, supplierInvoiceNo: invoice, note, lines: input, paidPaisa: paidNow, method
     })
@@ -108,7 +111,7 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
             </select>
           </label>
           <Button plain onClick={() => setAdding('supplier')}>New supplier</Button>
-          <Field label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Field label="Date" type="date" max={businessDate()} value={date} onChange={(e) => { setDate(e.target.value); setAskDate(false) }} />
           <Field label="Their bill no. (optional)" value={invoice} maxLength={40} onChange={(e) => setInvoice(e.target.value)} />
         </div>
         <div className="flex gap-2">
@@ -148,6 +151,15 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
             <div className="flex gap-2">
               <Button onClick={() => void save(true)}>Save with cost 0</Button>
               <Button plain onClick={() => setAskCost(false)}>Go back</Button>
+            </div>
+          </div>
+        )}
+        {askDate && (
+          <div role="alert" className="space-y-2 rounded border border-cover bg-amber-100 p-3">
+            <p>The date is {date}, not today. Save the purchase on that date?</p>
+            <div className="flex gap-2">
+              <Button onClick={() => void save(true, true)}>Save on {date}</Button>
+              <Button plain onClick={() => setAskDate(false)}>Go back</Button>
             </div>
           </div>
         )}

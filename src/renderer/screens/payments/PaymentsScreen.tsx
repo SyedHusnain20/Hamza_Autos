@@ -58,7 +58,7 @@ function PaymentForm({ onDone }: { onDone: () => void }) {
         <select className={`${INPUT} block w-full`} value={f.method} onChange={(e) => set({ method: e.target.value as PaymentRow['method'] })}>
           <option value="cash">Cash</option><option value="bank">Bank</option><option value="wallet">Wallet</option>
         </select></label>
-      <Field label="Date" type="date" required value={f.date} onChange={(e) => set({ date: e.target.value })} />
+      <Field label="Date" type="date" required max={businessDate()} value={f.date} onChange={(e) => set({ date: e.target.value })} />
       <Field label="Note" maxLength={200} value={f.note} onChange={(e) => set({ note: e.target.value })} />
       {warning && <p role="alert" className="bg-amber-100 p-2">{warning}</p>}
       <div className="flex gap-2">

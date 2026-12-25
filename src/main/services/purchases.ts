@@ -5,6 +5,7 @@ import { safe } from '../../shared/money'
 import { businessDate } from '../../shared/time'
 import type { PurchaseDetail, PurchaseFilter, PurchaseRow } from '../../shared/purchases'
 import { documentVoidInput, purchaseInput } from '../../shared/schemas/documents'
+import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
 import { partyBalance } from './ledger'
 import { assertPosted, insertPayment, markVoided, netPaid } from './payments'
@@ -13,6 +14,7 @@ import { move, stockOf, takeOut } from './stock'
 export function createPurchase(db: Database, input: z.input<typeof purchaseInput>): number {
   const p = purchaseInput.parse(input)
   return write(db, () => {
+    assertEntryDate(db, p.businessDate)
     if (one<{ a: number }>(db, 'SELECT archived a FROM suppliers WHERE id = ?', p.supplierId).a)
       throw new DomainError('ARCHIVED', 'This supplier is archived')
     const total = p.lines.reduce((t, l) => safe(t + safe(l.qty * l.unitCostPaisa)), 0)

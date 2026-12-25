@@ -1,6 +1,6 @@
 # Auto Parts Khata: Project Roadmap and Master Specification
 
-**Version:** 1.0 | **Date:** 24 December 2026 | **Status:** Design complete, build not started
+**Version:** 1.0 | **Date:** 24 December 2026 | **Status:** Phases 2 to 9 built (see Instructions.MD and docs/phase-9-notes.md)
 **Working title:** Auto Parts Khata (rename freely)
 **Developer:** Engr. Syed Hasnain Zainulabdin, freelance developer at R&R Digital Solutions (Hyderabad, Sindh, Pakistan)
 **Developer background (so you can calibrate explanations):** strong in Python and TypeScript, has shipped an offline Electron + TypeScript + better-sqlite3 desktop app ("Ghousia Chicken Khata") for a chicken-shop client. This project reuses that approach and adds stock management and profit calculation.
@@ -119,7 +119,7 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-18 | Posted documents are **immutable**. Mistakes are fixed by **void** (with reversal) and re-entry. Parties and items with history are **archived, never deleted**. | PROPOSED |
 | D-19 | The live database sits in the local app-data folder. **Backups** are written to a user-chosen folder (OneDrive, USB, etc.). This differs from the chicken app, which keeps the live file in OneDrive. | PROPOSED |
 | D-20 | Costing follows **posting order** (when the entry was saved), not the business date typed on it | PROPOSED |
-| D-21 | Discounts are **bill-level only** in version 1; a line discount is done by editing the line price | PROPOSED |
+| D-21 | Discounts are **bill-level only** in version 1; a line discount is done by editing the line price | DECIDED |
 | D-22 | Negative stock adjustments (loss, damage) count as **stock loss** in net profit, shown on their own line | PROPOSED |
 | D-23 | The "stock is 0" block offers two shortcuts: **Add purchase** and **Fix stock** | PROPOSED |
 | D-24 | At first run, generate a **recovery code** the owner writes down, in case the password is forgotten | PROPOSED |
@@ -135,13 +135,28 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-34 | No customer credit-limit warning in version 1 | DECIDED |
 | D-35 | Bill numbers are `SL-000001` onwards, with no yearly reset | ASSUMED |
 | D-36 | Shop is not sales-tax registered yet, so no tax or FBR invoicing in version 1 | DECIDED |
+| D-37 | No cost correction line on purchase void or return; section 4.2 applies as written | DECIDED |
+| D-38 | Sale return void refused if stock would go negative; sale void needs returns voided first, then refund or advance (walk-in refund); adjustments can be voided | DECIDED |
 | D-39 | A named customer may pay more than the bill (the extra reduces the old balance); walk-in pays exactly | DECIDED |
 | D-40 | Voiding an overpaid sale with a refund gives back only the bill amount | DECIDED |
 | D-41 | Stock adjustment reason "opening entry mistake" corrects stock without touching profit | DECIDED |
 | D-42 | A reprinted bill shows the previous balance as it was when the bill was made | DECIDED |
 | D-43 | Backup file names include the time, so a later backup never replaces an earlier one | DECIDED |
-| D-37 | No cost correction line on purchase void or return; section 4.2 applies as written | DECIDED |
-| D-38 | Sale return void refused if stock would go negative; sale void needs returns voided first, then refund or advance (walk-in refund); adjustments can be voided | DECIDED |
+| D-44 | A payment above the balance due is allowed as an advance, after a warning | DECIDED |
+| D-45 | A refund cannot exceed the advance held | DECIDED |
+| D-46 | A payment received on a bill can be voided, with a warning about the reprinted bill | DECIDED |
+| D-47 | A sale return's refund is voided only with its return | DECIDED |
+| D-48 | Payments apply to the party balance; no bill link on the Payments screen (replaces the optional link in 3.6) | DECIDED |
+| D-49 | Daily ledger "Received" is money from customers only, all methods; refunds are shown separately; the money table includes every movement | DECIDED |
+| D-50 | "Credit given" is the unpaid part of each bill of the day, never below zero per bill; voided payments do not count | DECIDED |
+| D-51 | Close day is cash only; a day can be closed again, the old figures are logged, and later changes to expected cash are shown | DECIDED |
+| D-52 | Entries dated before the go-live date are refused | DECIDED |
+| D-53 | Future-dated entries are refused | DECIDED |
+| D-54 | An expense larger than the money held in its method warns but does not block | DECIDED |
+| D-55 | Lists show voided entries marked VOID and leave them out of totals | DECIDED |
+| D-56 | Back-dated purchases ask for confirmation, like sales and payments | DECIDED |
+| D-57 | Dashboard shows gross and net profit and sales as billed; receivable and payable exclude advances | DECIDED |
+| D-58 | Changing opening cash or the go-live date asks for confirmation and is logged; go-live cannot move past existing entries | DECIDED |
 
 ---
 
@@ -245,7 +260,7 @@ Form: customer (default Walk-in), business date, lines, discount (bill-level), *
 - **Sale return:** pick the original sale, choose lines and quantities (cannot exceed sold minus already returned). Stock goes back at the original cost. The customer is credited, with an optional "refund in cash now" that creates a payment-out.
 - **Purchase return:** pick the original purchase, choose lines and quantities. Stock goes out. The supplier is credited.
 - **Void** (sale, purchase, payment, expense, return): requires a reason; creates reversing movements; the document stays visible, marked VOID, and keeps its number. A purchase void is refused if it would make any item's quantity negative.
-- **Stock adjustment:** item, quantity change (plus or minus), reason (count correction, damaged, lost, other), note. Negative adjustments record a stock loss at average cost (D-22). A positive adjustment on an item with quantity 0 requires a unit cost.
+- **Stock adjustment:** item, quantity change (plus or minus), reason (count correction, damaged, lost, other), note. Negative adjustments record a stock loss at average cost (D-22). A positive adjustment on an item with quantity 0 requires a unit cost. Extra reason **opening entry mistake** (D-41): corrects a mistyped opening quantity at the opening cost and never counts as profit or loss.
 
 ### 3.8 Expenses
 
@@ -285,7 +300,7 @@ Reports (all with date range where relevant, print A4, export to Excel):
 ### 3.12 Settings, security and backup
 
 - **Start-up password**: required only when the app is freshly started (not after minimizing or switching windows). Settings has change-password with current, new and confirm fields. A **recovery code** is shown once at first setup (D-24).
-- **Backups:** automatic on app close and once a day, to two folders chosen in Settings (OneDrive and USB, D-33). Keep the last 30 daily files plus one per month. Manual "Backup now" and "Restore from backup" (the app first takes a safety backup of the current database).
+- **Backups:** automatic on app close and once a day, to two folders chosen in Settings (OneDrive and USB, D-33). Keep the last 30 daily files plus one per month. Manual "Backup now" and "Restore from backup" (the app first takes a safety backup of the current database). File names carry date and time (`khata-YYYY-MM-DD_HHmmss.db`); all files of the latest 30 backup days are kept, plus the last of each older month (D-43).
 - **Business profile:** shop name, address, phone, bill footer text, opening cash per method, go-live date.
 - Only **one running instance** of the app is allowed (prevents two copies opening the same database).
 
@@ -806,16 +821,16 @@ auto-parts-khata/
 ### Phase 7: Customers and sales
 
 **Goal:** the core daily workflow: sell, print, profit, with stock protection. **Milestone M1.**
-**Effort:** 7-9 days.
+**Effort:** 7-9 days. **Built; see Part A for what is not yet verified.**
 
 **Tasks**
-- [ ] Customer list and form (opening balance, archive); Walk-in Customer seeded.
-- [ ] Sale form: item search showing quantity and last sold price; quantity guard; typed price; live cost and profit per line and per bill; **below-cost warning**; bill discount; amount received now; Walk-in must pay in full.
-- [ ] **Zero-stock block** with **Add purchase** and **Fix stock** shortcuts (D-23). Build a minimal Fix stock dialog now (item, new quantity change, reason, optional cost) on top of the Phase 3 adjustment service; Phase 10 adds the full adjustments screen.
-- [ ] Save and post; stock check repeated in the transaction.
-- [ ] A4 bill template (section 3.11) with previous balance, this bill, paid and new balance; print, save as PDF, copy as PNG.
-- [ ] Sale list, detail, void.
-- [ ] Customer khata view.
+- [x] Customer list and form (opening balance, archive); Walk-in Customer seeded.
+- [x] Sale form: item search showing quantity and last sold price; quantity guard; typed price; live cost and profit per line and per bill; **below-cost warning**; bill discount; amount received now; Walk-in must pay in full.
+- [x] **Zero-stock block** with **Add purchase** and **Fix stock** shortcuts (D-23). Build a minimal Fix stock dialog now (item, new quantity change, reason, optional cost) on top of the Phase 3 adjustment service; Phase 10 adds the full adjustments screen.
+- [x] Save and post; stock check repeated in the transaction.
+- [x] A4 bill template (section 3.11) with previous balance, this bill, paid and new balance; print, save as PDF, copy as PNG.
+- [x] Sale list, detail, void.
+- [x] Customer khata view.
 
 **Done when:**
 - Two simultaneously open drafts cannot oversell the same item.
@@ -828,30 +843,30 @@ auto-parts-khata/
 ### Phase 8: Payments and party khata
 
 **Goal:** money in and out, correct balances, printable statements.
-**Effort:** 4-5 days.
+**Effort:** 4-5 days. **Done.**
 
 **Tasks**
-- [ ] Payment-in and payment-out forms (party, amount, method, date, optional link to a document, note).
-- [ ] Refund flows (payment out to customer, payment in from supplier).
-- [ ] Void payment.
-- [ ] Party statement for a date range (A4, PDF, PNG) with running balance.
-- [ ] Party lists with current balance; customer list sorted by recency with an "Inactive, balance due" group.
-- [ ] Summary totals: total receivable, total payable.
+- [x] Payment-in and payment-out forms (party, amount, method, date, note).
+- [x] Refund flows (payment out to customer, payment in from supplier).
+- [x] Void payment.
+- [x] Party statement for a date range (A4, PDF, PNG) with running balance.
+- [x] Party lists with current balance; customer list sorted by recency with an "Inactive, balance due" group.
+- [x] Summary totals: total receivable, total payable.
 
 **Done when:** every party balance equals opening plus the ledger sum; a statement's closing balance equals the party balance; voiding a payment changes balances correctly.
 
 ### Phase 9: Daily ledger, expenses, profit and loss
 
 **Goal:** the owner sees each day's money and profit on one screen. **Milestone M2.**
-**Effort:** 4-5 days.
+**Effort:** 4-5 days. **Built.**
 
 **Tasks**
-- [ ] Expense categories and expense form; list; void.
-- [ ] Daily ledger screen (section 3.9): totals, cash by method, chronological lists.
-- [ ] Close day (expected versus counted cash, difference stored).
-- [ ] Backdated-entry confirmation.
-- [ ] Profit and loss service (section 4.3) for a day, month or custom range, with a stock-loss line.
-- [ ] Dashboard v1: today's sales, profit, cash, receivables, payables.
+- [x] Expense categories and expense form; list; void.
+- [x] Daily ledger screen (section 3.9): totals, cash by method, chronological lists.
+- [x] Close day (expected versus counted cash, difference stored).
+- [x] Backdated-entry confirmation.
+- [x] Profit and loss service (section 4.3) for a day, month or custom range, with a stock-loss line.
+- [x] Dashboard v1: today's sales, profit, cash, receivables, payables.
 
 **Done when:** daily totals reconcile with underlying documents in an automated test; the P&L worked example matches; net profit equals gross profit minus stock loss minus expenses; cash in hand matches opening plus movements.
 
@@ -1090,4 +1105,3 @@ Still open:
 ---
 
 *End of document. Update the decision log (section 2) whenever a decision changes, and keep this file in the repository under `docs/`.*
-

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Status } from '../../shared/ipc'
 import { ErrorBoundary } from '../ui'
+import { DashboardScreen } from './DashboardScreen'
+import { ExpensesScreen } from './expenses/ExpensesScreen'
+import { LedgerScreen } from './ledger/LedgerScreen'
 import { ItemsScreen } from './items/ItemsScreen'
 import { PurchasesScreen } from './purchases/PurchasesScreen'
 import { PartiesScreen } from './parties/PartiesScreen'
@@ -83,6 +86,9 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
               : id === 'customers' ? <PartiesScreen type="customer" />
               : id === 'sales' ? <SalesScreen />
               : id === 'payments' ? <PaymentsScreen />
+              : id === 'dashboard' ? <DashboardScreen />
+              : id === 'expenses' ? <ExpensesScreen />
+              : id === 'ledger' ? <LedgerScreen />
               : <p>This screen is built in Phase {phase}.</p>}
           </ErrorBoundary>
         </main>

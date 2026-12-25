@@ -148,7 +148,7 @@ export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void;
             </select>
           </label>
           <Button plain onClick={() => setSide({ kind: 'customer' })}>New customer</Button>
-          <Field label="Date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setAskDate(false) }} />
+          <Field label="Date" type="date" max={businessDate()} value={date} onChange={(e) => { setDate(e.target.value); setAskDate(false) }} />
         </div>
         <ItemPicker inputRef={picker} onPick={add} selling />
         {empty && (

@@ -1,7 +1,8 @@
 import type { Database } from 'better-sqlite3'
+import { DomainError } from '../../shared/errors'
 import type { Settings } from '../../shared/ipc'
 import { businessDate } from '../../shared/time'
-import { run, write } from './db'
+import { audit, run, sum, write } from './db'
 
 export const getSetting = (db: Database, key: string) =>
   (db.prepare('SELECT value FROM settings WHERE key = ?').pluck().get(key) as string | undefined) ?? ''
@@ -19,9 +20,29 @@ export function readSettings(db: Database): Settings {
   return { ...text, goLiveDate: text.goLiveDate || businessDate(), openingCash: { cash: cash('cash'), bank: cash('bank'), wallet: cash('wallet') } }
 }
 
+const DATED = ['sales', 'purchases', 'payments', 'sale_returns', 'purchase_returns', 'stock_adjustments', 'expenses']
+
 export function saveSettings(db: Database, s: Settings): void {
   write(db, () => {
-    for (const [k, key] of Object.entries(TEXT)) setSetting(db, key, s[k as keyof typeof TEXT])
-    for (const [method, paisa] of Object.entries(s.openingCash)) setSetting(db, `opening_cash_${method}`, String(paisa))
+    const oldGoLive = getSetting(db, 'go_live_date')
+    if (oldGoLive && s.goLiveDate > oldGoLive) {
+      // Voided entries do not count: voiding is how a wrongly dated entry is corrected
+      const earlier = DATED.reduce((n, table) =>
+        n + sum(db, `SELECT count(*) FROM ${table} WHERE status = 'posted' AND business_date < ?`, s.goLiveDate), 0)
+      if (earlier) throw new DomainError('GO_LIVE_TOO_LATE',
+        `There are entries before ${s.goLiveDate}, so the first day of use cannot be moved there.`)
+    }
+    // These change every past cash figure, so the old and new values are kept
+    const record = (key: string, value: string) => {
+      const old = getSetting(db, key)
+      if (old && old !== value) audit(db, 'setting', key, null, `${old} -> ${value}`)
+      setSetting(db, key, value)
+    }
+    for (const [k, key] of Object.entries(TEXT)) {
+      const value = s[k as keyof typeof TEXT]
+      if (key === 'go_live_date') record(key, value)
+      else setSetting(db, key, value)
+    }
+    for (const [method, paisa] of Object.entries(s.openingCash)) record(`opening_cash_${method}`, String(paisa))
   })
 }

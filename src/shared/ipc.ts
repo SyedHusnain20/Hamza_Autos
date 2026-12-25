@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
+import type { Dashboard, Day, ExpenseCategory, ExpenseRow, Method, ProfitAndLoss } from './ledger'
 import type { ItemDetail, ItemMovement, ItemRow, Master } from './items'
 import type { PartyDetail, PartyRow, PaymentRow } from './parties'
 import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
 import type { SaleDetail, SaleRow } from './sales'
-import { adjustmentInput, documentVoidInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput } from './schemas/documents'
+import { adjustmentInput, closeDayInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
@@ -87,7 +88,19 @@ export const inputs = {
   'adjustments.create': adjustmentInput,
   'bills.print': z.strictObject({ id }),
   'bills.pdf': z.strictObject({ id }),
-  'bills.png': z.strictObject({ id })
+  'bills.png': z.strictObject({ id }),
+  'expenseCategories.list': z.undefined(),
+  'expenseCategories.create': z.strictObject({ name: masterName }),
+  'expenseCategories.rename': z.strictObject({ id, name: masterName }),
+  'expenseCategories.archive': z.strictObject({ id, archived: z.boolean() }),
+  'expenses.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), text: z.string().max(100) }),
+  'expenses.create': expenseInput,
+  'expenses.void': voidInput,
+  'ledger.day': z.strictObject({ date: z.iso.date() }),
+  'ledger.closeDay': closeDayInput,
+  'ledger.profitAndLoss': z.strictObject({ from: z.iso.date(), to: z.iso.date() }).refine(ordered, 'The start date is after the end date'),
+  'ledger.balances': z.undefined(),
+  'dashboard.get': z.undefined()
 } satisfies Record<Channel, z.ZodType>
 
 export type Settings = z.infer<typeof settingsInput>
@@ -150,6 +163,18 @@ export interface Outputs {
   'bills.print': null
   'bills.pdf': string | null
   'bills.png': null
+  'expenseCategories.list': ExpenseCategory[]
+  'expenseCategories.create': { id: number }
+  'expenseCategories.rename': null
+  'expenseCategories.archive': null
+  'expenses.list': ExpenseRow[]
+  'expenses.create': { id: number }
+  'expenses.void': null
+  'ledger.day': Day
+  'ledger.closeDay': null
+  'ledger.profitAndLoss': ProfitAndLoss
+  'ledger.balances': Record<Method, number>
+  'dashboard.get': Dashboard
 }
 
 export type Reply<T> = { ok: true; data: T } | { ok: false; code: ErrorCode | 'UNEXPECTED'; message: string }

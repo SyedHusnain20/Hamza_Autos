@@ -6,6 +6,7 @@ import { documentVoidInput, saleInput } from '../../shared/schemas/documents'
 import type { SaleDetail, SaleFilter, SaleRow } from '../../shared/sales'
 import { businessDate } from '../../shared/time'
 import { costOfPieces } from './costing'
+import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
 import { partyBalance } from './ledger'
 import { assertPosted, insertPayment, markVoided, netPaid } from './payments'
@@ -28,6 +29,7 @@ export function costLines(db: Database, lines: { itemId: number; qty: number }[]
 export function createSale(db: Database, input: z.input<typeof saleInput>): number {
   const p = saleInput.parse(input)
   return write(db, () => {
+    assertEntryDate(db, p.businessDate)
     const customer = one<{ w: number; a: number }>(db, 'SELECT is_walk_in w, archived a FROM customers WHERE id = ?', p.customerId)
     if (customer.a) throw new DomainError('ARCHIVED', 'This customer is archived')
     const subtotal = p.lines.reduce((t, l) => safe(t + safe(l.qty * l.unitPricePaisa)), 0)

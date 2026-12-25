@@ -5,12 +5,14 @@ import { mulDivRound, safe } from '../../shared/money'
 import { adjustmentInput, voidInput } from '../../shared/schemas/documents'
 import { averageCost, costOfPieces } from './costing'
 import { assertPosted, markVoided } from './payments'
+import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
 import { move, stockOf, takeOut } from './stock'
 
 export function createAdjustment(db: Database, input: z.input<typeof adjustmentInput>): number {
   const p = adjustmentInput.parse(input)
   return write(db, () => {
+    assertEntryDate(db, p.businessDate)
     const s = stockOf(db, p.itemId)
     if (one<{ a: number }>(db, 'SELECT archived a FROM items WHERE id = ?', p.itemId).a)
       throw new DomainError('ARCHIVED', `${s.label} is archived. Restore it first.`)

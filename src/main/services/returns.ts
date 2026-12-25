@@ -4,6 +4,7 @@ import { DomainError } from '../../shared/errors'
 import { safe } from '../../shared/money'
 import { purchaseReturnInput, saleReturnInput, voidInput } from '../../shared/schemas/documents'
 import { proportionalShare } from './costing'
+import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
 import { assertPosted, insertPayment, markVoided } from './payments'
 import { move, takeOut } from './stock'
@@ -13,6 +14,7 @@ interface Line { item_id: number; qty: number; price: number; cogs: number; retu
 export function createSaleReturn(db: Database, input: z.input<typeof saleReturnInput>): number {
   const p = saleReturnInput.parse(input)
   return write(db, () => {
+    assertEntryDate(db, p.businessDate)
     const sale = one<{ customer: number; subtotal: number; total: number; status: string; w: number }>(db,
       `SELECT s.customer_id customer, s.subtotal_paisa subtotal, s.total_paisa total, s.status, c.is_walk_in w
        FROM sales s JOIN customers c ON c.id = s.customer_id WHERE s.id = ?`, p.saleId)
@@ -72,6 +74,7 @@ export function voidSaleReturn(db: Database, input: z.input<typeof voidInput>): 
 export function createPurchaseReturn(db: Database, input: z.input<typeof purchaseReturnInput>): number {
   const p = purchaseReturnInput.parse(input)
   return write(db, () => {
+    assertEntryDate(db, p.businessDate)
     assertPosted(db, 'purchases', p.purchaseId)
     const id = run(db, `INSERT INTO purchase_returns (doc_no, purchase_id, business_date, total_paisa, note, created_at)
       VALUES (?,?,?,0,?,?)`, nextDocNo(db, 'purchaseReturn'), p.purchaseId, p.businessDate, p.note ?? null, Date.now())

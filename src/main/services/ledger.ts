@@ -1,8 +1,8 @@
 import type { Database } from 'better-sqlite3'
+import type { Method, ProfitAndLoss } from '../../shared/ledger'
 import { all, one, sum } from './db'
 
 export type PartyType = 'customer' | 'supplier'
-export type Method = 'cash' | 'bank' | 'wallet'
 
 // Signed effect of every posted document on a party balance (section 4.6)
 const EFFECTS: Record<PartyType, string> = {
@@ -38,15 +38,17 @@ export function statement(db: Database, type: PartyType, partyId: number, from =
 /** Positive: the customer owes the shop, or the shop owes the supplier. */
 export const partyBalance = (db: Database, type: PartyType, id: number) => statement(db, type, id).closing
 
-export function profitAndLoss(db: Database, from: string, to: string) {
+export function profitAndLoss(db: Database, from: string, to: string): ProfitAndLoss {
   const range = (column: string, table: string, where = `status = 'posted'`) =>
     sum(db, `SELECT sum(${column}) FROM ${table} WHERE ${where} AND business_date BETWEEN ? AND ?`, from, to)
-  const netSales = range('total_paisa', 'sales') - range('total_paisa', 'sale_returns')
+  const sales = range('total_paisa', 'sales')
+  const saleReturns = range('total_paisa', 'sale_returns')
+  const netSales = sales - saleReturns
   const cogs = range('cogs_paisa', 'sales') - range('cogs_paisa', 'sale_returns')
   const stockLoss = 0 - range('value_delta_paisa', 'stock_adjustments', `qty_delta < 0 AND reason <> 'opening_mistake' AND status = 'posted'`)
   const expenses = range('amount_paisa', 'expenses')
   const gross = netSales - cogs
-  return { netSales, cogs, grossProfit: gross, stockLoss, expenses, netProfit: gross - stockLoss - expenses }
+  return { sales, saleReturns, netSales, cogs, grossProfit: gross, stockLoss, expenses, netProfit: gross - stockLoss - expenses }
 }
 
 /** Balance at the end of a date: opening + payments in - payments out - expenses (section 4.7). */
@@ -56,18 +58,4 @@ export function cashBalance(db: Database, method: Method, upTo = '9999-12-31'): 
     + sum(db, `SELECT sum(CASE direction WHEN 'in' THEN amount_paisa ELSE -amount_paisa END) FROM payments
         WHERE status = 'posted' AND method = ? AND business_date <= ?`, method, upTo)
     - sum(db, `SELECT sum(amount_paisa) FROM expenses WHERE status = 'posted' AND method = ? AND business_date <= ?`, method, upTo)
-}
-
-export function dayTotals(db: Database, date: string) {
-  const of = (expr: string, table: string, extra = '') =>
-    sum(db, `SELECT ${expr} FROM ${table} WHERE status = 'posted' AND business_date = ? ${extra}`, date)
-  return {
-    salesCount: of('count(*)', 'sales'),
-    sales: of('sum(total_paisa)', 'sales'),
-    purchases: of('sum(total_paisa)', 'purchases'),
-    received: of('sum(amount_paisa)', 'payments', `AND direction = 'in' AND customer_id IS NOT NULL`),
-    paidToSuppliers: of('sum(amount_paisa)', 'payments', `AND direction = 'out' AND supplier_id IS NOT NULL`),
-    returns: of('sum(total_paisa)', 'sale_returns'),
-    ...profitAndLoss(db, date, date)
-  }
 }

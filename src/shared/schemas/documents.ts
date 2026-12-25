@@ -59,6 +59,7 @@ export const adjustmentInput = z.strictObject({
 export const expenseInput = z.strictObject({
   categoryId: id, amountPaisa: money.min(1), method, businessDate: date, note
 })
+export const closeDayInput = z.strictObject({ date, countedPaisa: money, note })
 /** What the sale screen asks for while a bill is being typed. */
 export const salePreviewInput = z.strictObject({ lines: z.array(z.strictObject({ itemId: id, qty })).max(200) })
 

@@ -2,12 +2,14 @@ import type { Database } from 'better-sqlite3'
 import type { z } from 'zod'
 import { DomainError } from '../../shared/errors'
 import { paymentInput, voidInput } from '../../shared/schemas/documents'
+import { assertEntryDate } from './dates'
 import { partyBalance } from './ledger'
 import type { PaymentRow } from '../../shared/parties'
 import { all, audit, nextDocNo, one, run, sum, write } from './db'
 
 /** Inserts a payment. Callers must already be inside write(). */
 export function insertPayment(db: Database, p: z.output<typeof paymentInput>): number {
+  assertEntryDate(db, p.businessDate)
   const customer = p.partyType === 'customer' ? p.partyId : null
   const supplier = p.partyType === 'supplier' ? p.partyId : null
   return run(db, `INSERT INTO payments (doc_no, direction, customer_id, supplier_id, amount_paisa, method, business_date, sale_id, purchase_id, note, created_at)
