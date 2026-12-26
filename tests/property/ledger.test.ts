@@ -4,6 +4,7 @@ import { createAdjustment, voidAdjustment } from '../../src/main/services/adjust
 import { getDay } from '../../src/main/services/daybook'
 import { createExpense, voidExpense } from '../../src/main/services/expenses'
 import { cashBalance, profitAndLoss } from '../../src/main/services/ledger'
+import { createMove, voidMove } from '../../src/main/services/moves'
 import { createPayment, voidPayment } from '../../src/main/services/payments'
 import { createPurchase, voidPurchase } from '../../src/main/services/purchases'
 import { createPurchaseReturn, createSaleReturn, voidPurchaseReturn, voidSaleReturn } from '../../src/main/services/returns'
@@ -12,14 +13,14 @@ import { DomainError } from '../../src/shared/errors'
 import { shop, WALK_IN } from '../helpers/shop'
 
 const DATES = ['2026-12-20', '2026-12-21', '2026-12-22']
-const KINDS = ['purchase', 'sale', 'walkIn', 'pay', 'expense', 'adjust', 'saleReturn', 'purchaseReturn', 'void'] as const
+const KINDS = ['purchase', 'sale', 'walkIn', 'pay', 'expense', 'adjust', 'saleReturn', 'purchaseReturn', 'move', 'void'] as const
 const op = fc.record({
   kind: fc.constantFrom(...KINDS), date: fc.constantFrom(...DATES), method: fc.constantFrom('cash' as const, 'bank' as const, 'wallet' as const),
   qty: fc.integer({ min: 1, max: 4 }), price: fc.integer({ min: 0, max: 30_000 }), pick: fc.nat(20), flag: fc.boolean()
 })
 
 test('the day book agrees with its own documents after any sequence', () => {
-  fc.assert(fc.property(fc.array(op, { maxLength: 30 }), (ops) => {
+  fc.assert(fc.property(fc.array(op, { maxLength: 30, size: 'max' }), (ops) => {
     const s = shop()
     const a = s.item('A', 5, 10_000)
     const b = s.item('B')
@@ -46,16 +47,19 @@ test('the day book agrees with its own documents after any sequence', () => {
           const line = chosen(s.db.prepare('SELECT id, purchase_id doc FROM purchase_lines').all() as { id: number; doc: number }[])
           if (line) createPurchaseReturn(s.db, { purchaseId: line.doc, businessDate: o.date, lines: [{ purchaseLineId: line.id, qty: 1 }] })
         }
+        if (o.kind === 'move') createMove(s.db, { kind: 'transfer', fromMethod: o.method, toMethod: o.method === 'cash' ? 'bank' : 'cash',
+          amountPaisa: o.price + 1, businessDate: o.date })
         if (o.kind === 'void') {
           const [table, undo] = ([
             ['sales', (id: number) => voidSale(s.db, { id, reason: 'x', payment: 'keep', businessDate: o.date })],
             ['purchases', (id: number) => voidPurchase(s.db, { id, reason: 'x', payment: 'keep' })],
             ['payments', (id: number) => voidPayment(s.db, { id, reason: 'x' })],
+            ['money_moves', (id: number) => voidMove(s.db, { id, reason: 'x' })],
             ['expenses', (id: number) => voidExpense(s.db, { id, reason: 'x' })],
             ['stock_adjustments', (id: number) => voidAdjustment(s.db, { id, reason: 'x' })],
             ['sale_returns', (id: number) => voidSaleReturn(s.db, { id, reason: 'x' })],
             ['purchase_returns', (id: number) => voidPurchaseReturn(s.db, { id, reason: 'x' })]
-          ] as const)[o.pick % 7]!
+          ] as const)[o.pick % 8]!
           const id = chosen(ids(`SELECT id FROM ${table}`))
           // A walk-in sale can only be refunded
           const walkIn = table === 'sales' && s.db.prepare('SELECT customer_id FROM sales WHERE id = ?').pluck().get(id) === WALK_IN
@@ -91,9 +95,11 @@ test('the day book agrees with its own documents after any sequence', () => {
         expect(c.closing).toBe(c.opening + c.in - c.out)
         expect(c.closing).toBe(cashBalance(s.db, c.method, date))
         if (previous) expect(c.opening).toBe(previous[i])
-        expect(c.in).toBe(total(d.payments, (p) => p.amount, (p) => p.direction === 'in' && p.method === c.method))
+        expect(c.in).toBe(total(d.payments, (p) => p.amount, (p) => p.direction === 'in' && p.method === c.method)
+          + total(d.moves, (m) => m.amountPaisa, (m) => m.to === c.method))
         expect(c.out).toBe(total(d.payments, (p) => p.amount, (p) => p.direction === 'out' && p.method === c.method)
-          + total(d.expenses, (e) => e.amount, (e) => e.method === c.method))
+          + total(d.expenses, (e) => e.amount, (e) => e.method === c.method)
+          + total(d.moves, (m) => m.amountPaisa, (m) => m.from === c.method))
       })
       previous = d.cash.map((c) => c.closing)
       net += d.totals.netProfit

@@ -91,9 +91,13 @@ export function voidSale(db: Database, input: z.input<typeof documentVoidInput>)
   })
 }
 
+/** A sale's profit, less the profit of whatever came back. For queries that name sales "s". */
+export const NET_PROFIT = `s.total_paisa - s.cogs_paisa - coalesce((SELECT sum(total_paisa - cogs_paisa)
+  FROM sale_returns WHERE sale_id = s.id AND status = 'posted'), 0)`
+
 type Raw = Omit<SaleRow, 'voided'> & { status: string }
 const SELECT = `SELECT s.id, s.doc_no docNo, s.business_date date, c.name customer, s.total_paisa totalPaisa,
-  s.total_paisa - s.cogs_paisa profitPaisa, coalesce((SELECT sum(CASE direction WHEN 'in' THEN amount_paisa ELSE -amount_paisa END)
+  ${NET_PROFIT} profitPaisa, (SELECT coalesce(sum(returned_qty), 0) FROM sale_lines WHERE sale_id = s.id) returnedQty, coalesce((SELECT sum(CASE direction WHEN 'in' THEN amount_paisa ELSE -amount_paisa END)
     FROM payments WHERE sale_id = s.id AND status = 'posted'), 0) heldPaisa, s.status`
 const FROM = 'FROM sales s JOIN customers c ON c.id = s.customer_id'
 const toRow = <T extends Raw>({ status, ...r }: T) => ({ ...r, voided: status === 'voided' })
@@ -116,6 +120,13 @@ export function getSale(db: Database, id: number): SaleDetail {
       s.paid_paisa receivedPaisa, s.prev_balance_paisa previousPaisa, coalesce(s.note, '') note,
       coalesce(s.void_reason, '') voidReason ${FROM} WHERE s.id = ?`, id)
   const lines = all<SaleDetail['lines'][number]>(db, `SELECT id, label_snapshot label, qty, unit_price_paisa unitPricePaisa,
-    line_total_paisa totalPaisa, cogs_paisa costPaisa FROM sale_lines WHERE sale_id = ? ORDER BY id`, id)
-  return { ...toRow(head), walkIn: head.walkIn === 1, lines }
+    line_total_paisa totalPaisa, cogs_paisa costPaisa, returned_qty returnedQty, returned_cogs_paisa returnedCostPaisa
+    FROM sale_lines WHERE sale_id = ? ORDER BY id`, id)
+  const returns = all<Omit<SaleDetail['returns'][number], 'voided'> & { voided: number }>(db, `SELECT r.id, r.doc_no docNo,
+    r.business_date date, r.total_paisa totalPaisa, r.status = 'voided' voided, coalesce(r.void_reason, '') voidReason,
+    coalesce((SELECT sum(amount_paisa) FROM payments WHERE sale_return_id = r.id), 0) refundPaisa,
+    (SELECT group_concat(x.qty || ' × ' || l.label_snapshot, ', ') FROM sale_return_lines x
+      JOIN sale_lines l ON l.id = x.sale_line_id WHERE x.sale_return_id = r.id) items
+    FROM sale_returns r WHERE r.sale_id = ? ORDER BY r.id`, id).map((r) => ({ ...r, voided: r.voided === 1 }))
+  return { ...toRow(head), walkIn: head.walkIn === 1, lines, returns }
 }

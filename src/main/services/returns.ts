@@ -6,19 +6,51 @@ import { purchaseReturnInput, saleReturnInput, voidInput } from '../../shared/sc
 import { proportionalShare } from './costing'
 import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
+import { partyBalance, type PartyType } from './ledger'
 import { assertPosted, insertPayment, markVoided } from './payments'
 import { move, takeOut } from './stock'
 
 interface Line { item_id: number; qty: number; price: number; cogs: number; returned: number; returnedCogs: number }
 
+function assertNotBeforeBill(date: string, billDate: string) {
+  if (date < billDate) throw new DomainError('RETURN_BEFORE_BILL', `A return cannot be dated before its bill (${billDate}).`)
+}
+/** Stock or money must never sit on a hidden record. */
+const showItem = (db: Database, id: number) => run(db, 'UPDATE items SET archived = 0 WHERE id = ?', id)
+function showKhata(db: Database, type: PartyType, id: number) {
+  if (partyBalance(db, type, id) !== 0) run(db, `UPDATE ${type}s SET archived = 0 WHERE id = ?`, id)
+}
+const customerOfReturn = (db: Database, id: number) => one<{ c: number }>(db,
+  'SELECT s.customer_id c FROM sale_returns r JOIN sales s ON s.id = r.sale_id WHERE r.id = ?', id).c
+const supplierOfReturn = (db: Database, id: number) => one<{ s: number }>(db,
+  'SELECT p.supplier_id s FROM purchase_returns r JOIN purchases p ON p.id = r.purchase_id WHERE r.id = ?', id).s
+
+/** What saving would do, worked out by saving and then rolling back, so screen and books cannot differ. */
+export function previewSaleReturn(db: Database, input: z.input<typeof saleReturnInput>) {
+  const undo = new Error('preview')
+  let result = { totalPaisa: 0, refundPaisa: 0 }
+  try {
+    write(db, () => {
+      const id = createSaleReturn(db, input)
+      result = one<typeof result>(db, `SELECT total_paisa totalPaisa, coalesce((SELECT sum(amount_paisa) FROM payments
+        WHERE sale_return_id = sale_returns.id), 0) refundPaisa FROM sale_returns WHERE id = ?`, id)
+      throw undo
+    })
+  } catch (e) {
+    if (e !== undo) throw e
+  }
+  return result
+}
+
 export function createSaleReturn(db: Database, input: z.input<typeof saleReturnInput>): number {
   const p = saleReturnInput.parse(input)
   return write(db, () => {
     assertEntryDate(db, p.businessDate)
-    const sale = one<{ customer: number; subtotal: number; total: number; status: string; w: number }>(db,
-      `SELECT s.customer_id customer, s.subtotal_paisa subtotal, s.total_paisa total, s.status, c.is_walk_in w
+    const sale = one<{ customer: number; subtotal: number; total: number; status: string; w: number; date: string }>(db,
+      `SELECT s.business_date date, s.customer_id customer, s.subtotal_paisa subtotal, s.total_paisa total, s.status, c.is_walk_in w
        FROM sales s JOIN customers c ON c.id = s.customer_id WHERE s.id = ?`, p.saleId)
     if (sale.status === 'voided') throw new DomainError('ALREADY_VOIDED')
+    assertNotBeforeBill(p.businessDate, sale.date)
     const id = run(db, `INSERT INTO sale_returns (doc_no, sale_id, business_date, total_paisa, cogs_paisa, note, created_at)
       VALUES (?,?,?,0,0,?,?)`, nextDocNo(db, 'saleReturn'), p.saleId, p.businessDate, p.note ?? null, Date.now())
 
@@ -38,18 +70,21 @@ export function createSaleReturn(db: Database, input: z.input<typeof saleReturnI
       run(db, 'UPDATE sale_lines SET returned_qty = returned_qty + ?, returned_cogs_paisa = returned_cogs_paisa + ? WHERE id = ?',
         r.qty, cost, r.saleLineId)
       move(db, l.item_id, r.qty, cost, 'sale_return', 'sale_returns', id)
+      showItem(db, l.item_id)
       gross += r.qty * l.price
       refunded += value
       total += value
       cogs += cost
     }
     run(db, 'UPDATE sale_returns SET total_paisa = ?, cogs_paisa = ? WHERE id = ?', total, cogs, id)
-    // D-32: walk-in returns are always refunded in cash
-    if ((p.refundCash || sale.w === 1) && total > 0) {
+    // Walk-in gets the whole value back (D-32). A named customer gets at most the advance held once this return is credited (D-60).
+    const wanted = sale.w === 1 ? total : p.refundCash ? Math.min(total, Math.max(0, -partyBalance(db, 'customer', sale.customer))) : 0
+    if (wanted > 0) {
       const refund = insertPayment(db, { direction: 'out', partyType: 'customer', partyId: sale.customer,
-        amountPaisa: total, method: 'cash', businessDate: p.businessDate, saleId: p.saleId })
+        amountPaisa: wanted, method: 'cash', businessDate: p.businessDate, saleId: p.saleId })
       run(db, 'UPDATE payments SET sale_return_id = ? WHERE id = ?', id, refund)
     }
+    showKhata(db, 'customer', sale.customer)
     return id
   })
 }
@@ -68,6 +103,7 @@ export function voidSaleReturn(db: Database, input: z.input<typeof voidInput>): 
     for (const refund of all<{ id: number }>(db, `SELECT id FROM payments WHERE sale_return_id = ? AND status = 'posted'`, id))
       markVoided(db, 'payments', refund.id, reason)
     markVoided(db, 'sale_returns', id, reason)
+    showKhata(db, 'customer', customerOfReturn(db, id))
   })
 }
 
@@ -76,6 +112,7 @@ export function createPurchaseReturn(db: Database, input: z.input<typeof purchas
   return write(db, () => {
     assertEntryDate(db, p.businessDate)
     assertPosted(db, 'purchases', p.purchaseId)
+    assertNotBeforeBill(p.businessDate, one<{ d: string }>(db, 'SELECT business_date d FROM purchases WHERE id = ?', p.purchaseId).d)
     const id = run(db, `INSERT INTO purchase_returns (doc_no, purchase_id, business_date, total_paisa, note, created_at)
       VALUES (?,?,?,0,?,?)`, nextDocNo(db, 'purchaseReturn'), p.purchaseId, p.businessDate, p.note ?? null, Date.now())
     let total = 0
@@ -92,6 +129,7 @@ export function createPurchaseReturn(db: Database, input: z.input<typeof purchas
       total = safe(total + value)
     }
     run(db, 'UPDATE purchase_returns SET total_paisa = ? WHERE id = ?', total, id)
+    showKhata(db, 'supplier', supplierOfReturn(db, id))
     return id
   })
 }
@@ -103,10 +141,14 @@ export function voidPurchaseReturn(db: Database, input: z.input<typeof voidInput
     // Put back exactly the value the return removed, which may be less than its price
     for (const m of all<{ item_id: number; qty: number; value: number }>(db, `SELECT item_id, qty_delta qty, value_delta_paisa value
       FROM stock_movements WHERE movement_type = 'purchase_return' AND ref_id = ?`, id))
+    {
       move(db, m.item_id, -m.qty, -m.value, 'purchase_return_void', 'purchase_returns', id)
+      showItem(db, m.item_id)
+    }
     for (const l of all<{ line: number; qty: number }>(db,
       'SELECT purchase_line_id line, qty FROM purchase_return_lines WHERE purchase_return_id = ?', id))
       run(db, 'UPDATE purchase_lines SET returned_qty = returned_qty - ? WHERE id = ?', l.qty, l.line)
     markVoided(db, 'purchase_returns', id, reason)
+    showKhata(db, 'supplier', supplierOfReturn(db, id))
   })
 }

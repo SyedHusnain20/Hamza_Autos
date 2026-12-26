@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'ITEM_HAS_STOCK' | 'ITEM_IN_USE'
   | 'ARCHIVED' | 'PAID_TOO_MUCH' | 'PARTY_HAS_BALANCE'
   | 'WALK_IN_FIXED' | 'OPENING_TOO_MANY' | 'PRINT_FAILED' | 'REFUND_TOO_MUCH' | 'REFUND_OF_RETURN'
+  | 'RETURN_BEFORE_BILL'
   | 'FUTURE_DATE' | 'BEFORE_GO_LIVE' | 'GO_LIVE_TOO_LATE'
 
 export class DomainError extends Error {

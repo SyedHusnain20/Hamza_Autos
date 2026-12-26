@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3'
 import type { z } from 'zod'
 import { DomainError } from '../../shared/errors'
 import { mulDivRound, safe } from '../../shared/money'
+import type { AdjustmentFilter, AdjustmentRow } from '../../shared/items'
 import { adjustmentInput, voidInput } from '../../shared/schemas/documents'
 import { averageCost, costOfPieces } from './costing'
 import { assertPosted, markVoided } from './payments'
@@ -61,4 +62,17 @@ export function voidAdjustment(db: Database, input: z.input<typeof voidInput>): 
     if (x.qty < 0) run(db, 'UPDATE items SET archived = 0 WHERE id = ?', x.item)
     markVoided(db, 'stock_adjustments', id, reason)
   })
+}
+
+export function listAdjustments(db: Database, f: AdjustmentFilter): AdjustmentRow[] {
+  return all<Omit<AdjustmentRow, 'voided'> & { voided: number }>(db, `SELECT a.id, a.doc_no docNo, a.business_date date,
+    a.item_id itemId, n.name, co.name company, i.code, a.qty_delta qty, a.value_delta_paisa valuePaisa, a.reason,
+    coalesce(a.note, '') note, a.status = 'voided' voided, coalesce(a.void_reason, '') voidReason
+    FROM stock_adjustments a JOIN items i ON i.id = a.item_id JOIN item_names n ON n.id = i.name_id
+    JOIN companies co ON co.id = i.company_id
+    WHERE a.business_date BETWEEN ? AND ? AND (? = '' OR a.reason = ?)
+      AND instr(lower(a.doc_no || ' ' || i.search_text || ' ' || coalesce(a.note, '')), ?) > 0
+    ORDER BY a.business_date DESC, a.id DESC LIMIT 500`,
+    f.from ?? '0000-01-01', f.to ?? '9999-12-31', f.reason ?? '', f.reason ?? '', f.text.trim().toLowerCase())
+    .map((r) => ({ ...r, voided: r.voided === 1 }))
 }

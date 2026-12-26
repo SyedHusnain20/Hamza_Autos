@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react'
+import type { MoveRow } from '../../../shared/ledger'
 import { formatMoney } from '../../../shared/money'
 
 export const rupees = (paisa: number) => `Rs. ${formatMoney(paisa)}`
 export const METHOD_NAMES = { cash: 'Cash', bank: 'Bank', wallet: 'Wallet' } as const
+
+export const MOVE_NAMES = { transfer: 'Transfer', owner_took: 'Owner took money', owner_added: 'Owner added money' } as const
+export const movePath = (m: MoveRow) =>
+  [m.from && `from ${METHOD_NAMES[m.from]}`, m.to && `to ${METHOD_NAMES[m.to]}`].filter(Boolean).join(' ')
 
 export interface Column<T> { head: string; cell: (row: T) => ReactNode; right?: boolean }
 

@@ -10,6 +10,11 @@ export interface ProfitAndLoss {
   sales: number; saleReturns: number; netSales: number; cogs: number; grossProfit: number
   stockLoss: number; expenses: number; netProfit: number
 }
+export type MoveKind = 'transfer' | 'owner_took' | 'owner_added'
+export interface MoveRow {
+  id: number; docNo: string; date: string; kind: MoveKind; from: Method | null; to: Method | null
+  amountPaisa: number; note: string; voided: boolean
+}
 export interface CashLine { method: Method; opening: number; in: number; out: number; closing: number }
 
 export interface DayTotals extends ProfitAndLoss {
@@ -32,6 +37,7 @@ export interface Day {
   purchases: (Listed & { supplier: string; total: number; paid: number })[]
   payments: (Listed & { direction: 'in' | 'out'; refund: boolean; party: string; method: Method; amount: number; bill: string })[]
   expenses: (Listed & { category: string; method: Method; amount: number; note: string })[]
+  moves: MoveRow[]
   returns: (Listed & { type: 'sale' | 'purchase'; party: string; total: number })[]
   adjustments: (Listed & { item: string; qty: number; value: number; reason: string })[]
 }

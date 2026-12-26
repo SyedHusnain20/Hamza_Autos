@@ -1,12 +1,12 @@
 import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
-import type { Dashboard, Day, ExpenseCategory, ExpenseRow, Method, ProfitAndLoss } from './ledger'
-import type { ItemDetail, ItemMovement, ItemRow, Master } from './items'
+import type { Dashboard, Day, ExpenseCategory, ExpenseRow, Method, MoveRow, ProfitAndLoss } from './ledger'
+import type { AdjustmentRow, ItemDetail, ItemMovement, ItemRow, Master } from './items'
 import type { PartyDetail, PartyRow, PaymentRow } from './parties'
 import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
 import type { SaleDetail, SaleRow } from './sales'
-import { adjustmentInput, closeDayInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput } from './schemas/documents'
+import { adjustmentInput, closeDayInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput, saleReturnInput, purchaseReturnInput, moneyMoveInput, adjustmentReason } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
@@ -86,6 +86,16 @@ export const inputs = {
   'sales.create': saleInput,
   'sales.void': documentVoidInput,
   'adjustments.create': adjustmentInput,
+  'adjustments.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), reason: adjustmentReason.optional(), text: z.string().max(100) }),
+  'adjustments.void': voidInput,
+  'saleReturns.preview': saleReturnInput,
+  'saleReturns.create': saleReturnInput,
+  'saleReturns.void': voidInput,
+  'purchaseReturns.create': purchaseReturnInput,
+  'purchaseReturns.void': voidInput,
+  'moves.list': z.undefined(),
+  'moves.create': moneyMoveInput,
+  'moves.void': voidInput,
   'bills.print': z.strictObject({ id }),
   'bills.pdf': z.strictObject({ id }),
   'bills.png': z.strictObject({ id }),
@@ -160,6 +170,16 @@ export interface Outputs {
   'sales.create': { id: number }
   'sales.void': null
   'adjustments.create': { id: number }
+  'adjustments.list': AdjustmentRow[]
+  'adjustments.void': null
+  'saleReturns.preview': { totalPaisa: number; refundPaisa: number }
+  'saleReturns.create': { id: number }
+  'saleReturns.void': null
+  'purchaseReturns.create': { id: number }
+  'purchaseReturns.void': null
+  'moves.list': MoveRow[]
+  'moves.create': { id: number }
+  'moves.void': null
   'bills.print': null
   'bills.pdf': string | null
   'bills.png': null

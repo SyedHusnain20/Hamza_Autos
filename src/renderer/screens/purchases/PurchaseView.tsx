@@ -3,6 +3,8 @@ import { formatMoney } from '../../../shared/money'
 import type { PurchaseDetail } from '../../../shared/purchases'
 import { Button, Field, call, useAction, useToast } from '../../ui'
 import { INPUT } from './common'
+import { ReturnForm } from '../ReturnForm'
+import { ReturnList } from '../ReturnList'
 
 function VoidPanel({ purchase, onDone, onCancel }: { purchase: PurchaseDetail; onDone: () => void; onCancel: () => void }) {
   const [reason, setReason] = useState('')
@@ -43,10 +45,13 @@ function VoidPanel({ purchase, onDone, onCancel }: { purchase: PurchaseDetail; o
 export function PurchaseView({ id, onBack }: { id: number; onBack: () => void }) {
   const [p, setPurchase] = useState<PurchaseDetail>()
   const [voiding, setVoiding] = useState(false)
+  const [returning, setReturning] = useState(false)
   const toast = useToast()
   const load = () => call('purchases.get', { id }).then(setPurchase, (e: Error) => toast(e.message, true))
   useEffect(() => { void load() }, [id])
   if (!p) return null
+  const hasReturns = p.returns.some((r) => !r.voided)
+  const canReturn = !p.voided && p.lines.some((l) => l.returnedQty < l.qty)
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-2">
@@ -56,23 +61,32 @@ export function PurchaseView({ id, onBack }: { id: number; onBack: () => void })
           {p.note && <p>{p.note}</p>}
           {p.voided && <p>Voided because: {p.voidReason}</p>}
         </div>
-        {!p.voided && !voiding && <Button plain onClick={() => setVoiding(true)}>Void</Button>}
+        {canReturn && !returning && <Button plain onClick={() => { setReturning(true); setVoiding(false) }}>Return items</Button>}
+        {!p.voided && !voiding && !hasReturns && <Button plain onClick={() => { setVoiding(true); setReturning(false) }}>Void</Button>}
         <Button plain onClick={onBack}>Back to purchases</Button>
       </div>
       {voiding && <VoidPanel purchase={p} onCancel={() => setVoiding(false)} onDone={() => { setVoiding(false); void load() }} />}
+      {!p.voided && hasReturns && <p>To void this purchase, void its returns first.</p>}
+      {returning && (
+        <ReturnForm type="purchase" docId={p.id} docNo={p.docNo} billDate={p.date}
+          lines={p.lines.map((l) => ({ ...l, unitPaisa: l.unitCostPaisa }))}
+          onCancel={() => setReturning(false)} onDone={() => { setReturning(false); void load() }} />
+      )}
       <table className="w-full text-left">
         <thead><tr className="border-b border-rule">
-          <th className="py-2">Item</th><th className="text-right">Quantity</th><th className="text-right">Cost per piece</th><th className="text-right">Total</th>
+          <th className="py-2">Item</th><th className="text-right">Quantity</th><th className="text-right">Returned</th><th className="text-right">Cost per piece</th><th className="text-right">Total</th>
         </tr></thead>
         <tbody>
           {p.lines.map((l) => (
             <tr key={l.id} className="border-b border-rule">
-              <td className="py-1.5">{l.label}</td><td className="text-right">{l.qty}</td>
+              <td className="py-1.5">{l.label}</td><td className="text-right">{l.qty}</td><td className="text-right">{l.returnedQty || '-'}</td>
               <td className="text-right">{formatMoney(l.unitCostPaisa)}</td><td className="text-right">{formatMoney(l.totalPaisa)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <ReturnList rows={p.returns} effect={() => 'The pieces come back into stock.'}
+        onVoid={async (returnId, reason) => { await call('purchaseReturns.void', { id: returnId, reason }); await load() }} />
       <p className="text-right font-semibold">Total: Rs. {formatMoney(p.totalPaisa)}</p>
       <p className="text-right">Paid against this purchase: Rs. {formatMoney(p.paidPaisa)}</p>
     </div>

@@ -4,9 +4,10 @@ import init from './migrations/0001_init.sql?raw'
 import voids from './migrations/0002_voids.sql?raw'
 import masterArchive from './migrations/0003_master_archive.sql?raw'
 import salesScreen from './migrations/0004_sales_screen.sql?raw'
+import moneyMoves from './migrations/0005_money_moves.sql?raw'
 
 // Append only. Never edit a migration that has shipped.
-export const MIGRATIONS: readonly string[] = [init, voids, masterArchive, salesScreen]
+export const MIGRATIONS: readonly string[] = [init, voids, masterArchive, salesScreen, moneyMoves]
 
 /** Applies pending migrations in one transaction. Returns the backup path if one was written. */
 export function migrate(db: Database, migrations: readonly string[] = MIGRATIONS): string | null {

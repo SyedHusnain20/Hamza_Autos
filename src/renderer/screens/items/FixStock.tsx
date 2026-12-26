@@ -1,14 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { ItemDetail } from '../../../shared/items'
+import { ADJUSTMENT_REASONS, type AdjustmentReason, type ItemDetail } from '../../../shared/items'
 import { businessDate } from '../../../shared/time'
 import { Button, Field, call, useAction, useToast } from '../../ui'
 import { INPUT, money } from '../purchases/common'
 
-const REASONS = {
-  count_correction: 'Count correction', opening_mistake: 'Opening entry mistake (does not change profit)',
-  damaged: 'Damaged', lost: 'Lost', other: 'Other'
-} as const
-type Reason = keyof typeof REASONS
+const REASONS = { ...ADJUSTMENT_REASONS, opening_mistake: 'Opening entry mistake (does not change profit)' }
+type Reason = AdjustmentReason
 
 export function FixStock({ itemId, onDone, onCancel }: { itemId: number; onDone: () => void; onCancel: () => void }) {
   const [item, setItem] = useState<ItemDetail>()
@@ -17,6 +14,8 @@ export function FixStock({ itemId, onDone, onCancel }: { itemId: number; onDone:
   const [reason, setReason] = useState<Reason>('count_correction')
   const [cost, setCost] = useState('')
   const [note, setNote] = useState('')
+  const [date, setDate] = useState(businessDate())
+  const [warning, setWarning] = useState('')
   const toast = useToast()
   const { busy, run } = useAction()
   useEffect(() => { call('items.get', { id: itemId }).then(setItem, (e: Error) => toast(e.message, true)) }, [itemId])
@@ -28,12 +27,15 @@ export function FixStock({ itemId, onDone, onCancel }: { itemId: number; onDone:
     e.preventDefault()
     void run(async () => {
       if (!count) throw new Error('Enter the number of pieces.')
+      const doubt = date !== businessDate() ? `The date is ${date}, not today.` : ''
+      if (doubt && doubt !== warning) return setWarning(doubt)
       await call('adjustments.create', {
-        itemId, qtyDelta: delta, reason, note, businessDate: businessDate(),
+        itemId, qtyDelta: delta, reason, note, businessDate: date,
         unitCostPaisa: adding && cost.trim() ? money(cost, 'Cost per piece') : undefined
       })
+      toast('Stock corrected')
       onDone()
-    }, 'Stock corrected')
+    })
   }
   const reasons = (Object.keys(REASONS) as Reason[]).filter((r) => !adding || (r !== 'damaged' && r !== 'lost'))
 
@@ -55,11 +57,13 @@ export function FixStock({ itemId, onDone, onCancel }: { itemId: number; onDone:
         </select>
       </label>
       {adding && <Field label={`Cost per piece (Rs.)${item.qty > 0 ? ', blank = current average' : ''}`} inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />}
+      <Field label="Date" type="date" required max={businessDate()} value={date} onChange={(e) => setDate(e.target.value)} />
       <Field label="Note (optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
       <p data-testid="stock-after">Stock: {item.qty} now, {item.qty + delta} after saving.</p>
       {!adding && reason !== 'opening_mistake' && <p>Removed pieces count as a stock loss in profit.</p>}
+      {warning && <p role="alert" className="bg-amber-100 p-2">{warning}</p>}
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy}>Save correction</Button>
+        <Button type="submit" disabled={busy}>{warning ? 'Save anyway' : 'Save correction'}</Button>
         <Button plain onClick={onCancel}>Cancel</Button>
       </div>
     </form>

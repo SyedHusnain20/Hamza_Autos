@@ -54,7 +54,7 @@ export function SalesScreen() {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className={`border-b border-rule ${r.voided ? 'opacity-60' : ''}`}>
-              <td className="py-1.5"><button type="button" className="underline" onClick={() => setOpen(r.id)}>{r.docNo}</button>{r.voided && ' VOID'}</td>
+              <td className="py-1.5"><button type="button" className="underline" onClick={() => setOpen(r.id)}>{r.docNo}</button>{r.voided && ' VOID'}{!r.voided && r.returnedQty > 0 && <span className="ml-2 text-sm">{r.returnedQty} returned</span>}</td>
               <td>{r.date}</td><td>{r.customer}</td>
               <td className="text-right">{formatMoney(r.totalPaisa)}</td><td className="text-right">{formatMoney(r.heldPaisa)}</td>
               <td className="text-right">{r.voided ? '-' : formatMoney(r.profitPaisa)}</td>

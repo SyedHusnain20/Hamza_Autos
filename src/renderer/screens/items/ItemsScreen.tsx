@@ -1,19 +1,20 @@
 import { useState } from 'react'
 import type { ItemRow } from '../../../shared/items'
 import { call, useAction } from '../../ui'
+import { Adjustments } from './Adjustments'
 import { FixStock } from './FixStock'
 import { History } from './History'
 import { ItemForm, type FormMode } from './ItemForm'
 import { EMPTY_FILTER, ItemList } from './ItemList'
 import { Masters } from './Masters'
 
-const TABS = [['items', 'Items'], ['item_names', 'Names'], ['companies', 'Companies'], ['warehouses', 'Warehouses']] as const
+const TABS = [['items', 'Items'], ['adjustments', 'Adjustments'], ['item_names', 'Names'], ['companies', 'Companies'], ['warehouses', 'Warehouses']] as const
 const SINGULAR = { item_names: 'name', companies: 'company', warehouses: 'warehouse' } as const
 
 export function ItemsScreen() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('items')
   const [form, setForm] = useState<FormMode>()
-  const [history, setHistory] = useState<ItemRow>()
+  const [history, setHistory] = useState<Pick<ItemRow, 'id' | 'name' | 'company' | 'code'>>()
   const [fixing, setFixing] = useState<number>()
   const [filter, setFilter] = useState(EMPTY_FILTER) // kept while a form or history is open
   const { run } = useAction()
@@ -32,7 +33,8 @@ export function ItemsScreen() {
       {tab === 'items' ? (
         <ItemList filter={filter} setFilter={setFilter} onNew={() => setForm({ mode: 'new' })} onHistory={setHistory} onFix={setFixing}
           onOpen={(mode, id) => void run(async () => setForm({ mode, item: await call('items.get', { id }) }))} />
-      ) : <Masters key={tab} kind={tab} label={SINGULAR[tab]} />}
+      ) : tab === 'adjustments' ? <Adjustments onHistory={setHistory} />
+        : <Masters key={tab} kind={tab} label={SINGULAR[tab]} />}
     </div>
   )
 }

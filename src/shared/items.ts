@@ -20,5 +20,17 @@ export interface ItemDetail {
 export interface ItemMovement {
   id: number; date: string; type: MovementType; docNo: string
   qty: number; valuePaisa: number; qtyAfter: number; valueAfterPaisa: number
+  reason: AdjustmentReason | null
 }
 export interface Master { id: number; name: string; archived: number; items: number }
+export const ADJUSTMENT_REASONS = {
+  count_correction: 'Count correction', opening_mistake: 'Opening entry mistake', damaged: 'Damaged', lost: 'Lost', other: 'Other'
+} as const
+export type AdjustmentReason = keyof typeof ADJUSTMENT_REASONS
+export interface AdjustmentFilter {
+  from?: string | undefined; to?: string | undefined; reason?: AdjustmentReason | undefined; text: string
+}
+export interface AdjustmentRow {
+  id: number; docNo: string; date: string; itemId: number; name: string; company: string; code: string
+  qty: number; valuePaisa: number; reason: AdjustmentReason; note: string; voided: boolean; voidReason: string
+}

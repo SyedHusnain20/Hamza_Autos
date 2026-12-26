@@ -73,3 +73,10 @@ export const purchaseReturnInput = z.strictObject({
   purchaseId: id, businessDate: date, note,
   lines: z.array(z.strictObject({ purchaseLineId: id, qty })).min(1)
 })
+export const adjustmentReason = adjustmentInput.shape.reason
+export const moneyMoveInput = z.strictObject({
+  kind: z.enum(['transfer', 'owner_took', 'owner_added']), fromMethod: method.optional(), toMethod: method.optional(),
+  amountPaisa: money.min(1), businessDate: date, note
+}).refine((m) => (m.kind === 'owner_added') === (m.fromMethod === undefined) && (m.kind === 'owner_took') === (m.toMethod === undefined),
+  'Choose where the money comes from and goes to')
+  .refine((m) => m.kind !== 'transfer' || m.fromMethod !== m.toMethod, 'Choose two different places')

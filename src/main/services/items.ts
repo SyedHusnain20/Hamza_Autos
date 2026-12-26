@@ -89,6 +89,7 @@ export function itemMovements(db: Database, id: number): ItemMovement[] {
   const docNo = `CASE m.ref_table ${DOCS.map((t) => `WHEN '${t}' THEN (SELECT doc_no FROM ${t} WHERE id = m.ref_id)`).join(' ')} END`
   return all<Omit<ItemMovement, 'date'> & { at: number }>(db, `SELECT m.id, m.created_at at, m.movement_type type,
       coalesce(${docNo}, '') docNo, m.qty_delta qty, m.value_delta_paisa valuePaisa,
+      CASE m.ref_table WHEN 'stock_adjustments' THEN (SELECT reason FROM stock_adjustments WHERE id = m.ref_id) END reason,
       sum(m.qty_delta) OVER (ORDER BY m.id) qtyAfter, sum(m.value_delta_paisa) OVER (ORDER BY m.id) valueAfterPaisa
     FROM stock_movements m WHERE m.item_id = ? ORDER BY m.id DESC`, id)
     .map(({ at, ...m }) => ({ ...m, date: businessDate(at) }))

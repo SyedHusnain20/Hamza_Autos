@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
+import { ADJUSTMENT_REASONS } from '../../../shared/items'
 import type { Day } from '../../../shared/ledger'
 import { formatMoney } from '../../../shared/money'
 import { businessDate } from '../../../shared/time'
 import { Button, call, useToast } from '../../ui'
 import { INPUT } from '../purchases/common'
 import { CloseDay } from './CloseDay'
-import { Listing, METHOD_NAMES, rupees, type Column } from './common'
+import { Listing, METHOD_NAMES, MOVE_NAMES, movePath, rupees, type Column } from './common'
 
-const REASONS: Record<string, string> = {
-  count_correction: 'Count correction', damaged: 'Damaged', lost: 'Lost', other: 'Other', opening_mistake: 'Opening entry mistake'
-}
+const REASONS: Record<string, string> = ADJUSTMENT_REASONS
 const shift = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
 
 type Payment = Day['payments'][number]
@@ -88,6 +87,12 @@ export function DayView() {
             { head: 'Note', cell: (r) => r.note },
             { head: 'Method', cell: (r) => METHOD_NAMES[r.method] },
             { head: 'Amount', cell: (r) => formatMoney(r.amount), right: true }
+          ]} />
+          <Listing title="Transfers and owner money" rows={day.moves} columns={[
+            { head: 'Type', cell: (r) => MOVE_NAMES[r.kind] },
+            { head: 'Where', cell: movePath },
+            { head: 'Note', cell: (r) => r.note },
+            { head: 'Amount', cell: (r) => formatMoney(r.amountPaisa), right: true }
           ]} />
           <Listing title="Returns" rows={day.returns} columns={[
             { head: 'Type', cell: (r) => (r.type === 'sale' ? 'Sale return' : 'Purchase return') },

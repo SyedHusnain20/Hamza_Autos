@@ -83,6 +83,11 @@ export function getPurchase(db: Database, id: number): PurchaseDetail {
   const head = one<Raw & { note: string; voidReason: string }>(db,
     `${SELECT}, coalesce(p.note, '') note, coalesce(p.void_reason, '') voidReason ${FROM} WHERE p.id = ?`, id)
   const lines = all<PurchaseDetail['lines'][number]>(db, `SELECT id, label_snapshot label, qty, unit_cost_paisa unitCostPaisa,
-    line_total_paisa totalPaisa FROM purchase_lines WHERE purchase_id = ? ORDER BY id`, id)
-  return { ...toRow(head), lines }
+    line_total_paisa totalPaisa, returned_qty returnedQty FROM purchase_lines WHERE purchase_id = ? ORDER BY id`, id)
+  const returns = all<Omit<PurchaseDetail['returns'][number], 'voided'> & { voided: number }>(db, `SELECT r.id, r.doc_no docNo,
+    r.business_date date, r.total_paisa totalPaisa, r.status = 'voided' voided, coalesce(r.void_reason, '') voidReason,
+    (SELECT group_concat(x.qty || ' × ' || l.label_snapshot, ', ') FROM purchase_return_lines x
+      JOIN purchase_lines l ON l.id = x.purchase_line_id WHERE x.purchase_return_id = r.id) items
+    FROM purchase_returns r WHERE r.purchase_id = ? ORDER BY r.id`, id).map((r) => ({ ...r, voided: r.voided === 1 }))
+  return { ...toRow(head), lines, returns }
 }

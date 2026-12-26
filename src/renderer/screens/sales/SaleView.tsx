@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { formatMoney } from '../../../shared/money'
+import { formatMoney, mulDivRound } from '../../../shared/money'
 import type { SaleDetail } from '../../../shared/sales'
 import { Button, Field, call, useAction, useToast } from '../../ui'
 import { INPUT, balanceText } from '../purchases/common'
+import { ReturnForm } from '../ReturnForm'
+import { ReturnList } from '../ReturnList'
 
 function VoidPanel({ sale, onDone, onCancel }: { sale: SaleDetail; onDone: () => void; onCancel: () => void }) {
   const [reason, setReason] = useState('')
@@ -45,14 +47,21 @@ function VoidPanel({ sale, onDone, onCancel }: { sale: SaleDetail; onDone: () =>
   )
 }
 
+/** Profit on the pieces the customer kept. */
+const keptProfit = (l: SaleDetail['lines'][number]) =>
+  mulDivRound(l.totalPaisa, l.qty - l.returnedQty, l.qty) - (l.costPaisa - l.returnedCostPaisa)
+
 export function SaleView({ id, onBack, onNew }: { id: number; onBack: () => void; onNew: () => void }) {
   const [s, setSale] = useState<SaleDetail>()
   const [voiding, setVoiding] = useState(false)
+  const [returning, setReturning] = useState(false)
   const toast = useToast()
   const { busy, run } = useAction()
   const load = () => call('sales.get', { id }).then(setSale, (e: Error) => toast(e.message, true))
   useEffect(() => { void load() }, [id])
   if (!s) return null
+  const hasReturns = s.returns.some((r) => !r.voided)
+  const canReturn = !s.voided && s.lines.some((l) => l.returnedQty < l.qty)
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start gap-2">
@@ -65,26 +74,36 @@ export function SaleView({ id, onBack, onNew }: { id: number; onBack: () => void
         <Button disabled={busy} onClick={() => void run(() => call('bills.print', { id }))}>Print A4</Button>
         <Button plain disabled={busy} onClick={() => void run(async () => { const file = await call('bills.pdf', { id }); if (file) toast(`Saved ${file}`) })}>Save PDF</Button>
         <Button plain disabled={busy} onClick={() => void run(() => call('bills.png', { id }), 'Picture copied. Paste it in WhatsApp with Ctrl+V.')}>Copy as picture</Button>
-        {!s.voided && !voiding && <Button plain onClick={() => setVoiding(true)}>Void</Button>}
+        {canReturn && !returning && <Button plain onClick={() => { setReturning(true); setVoiding(false) }}>Return items</Button>}
+        {!s.voided && !voiding && !hasReturns && <Button plain onClick={() => { setVoiding(true); setReturning(false) }}>Void</Button>}
         <Button plain onClick={onNew}>New sale</Button>
         <Button plain onClick={onBack}>Back to sales</Button>
       </div>
       {voiding && <VoidPanel sale={s} onCancel={() => setVoiding(false)} onDone={() => { setVoiding(false); void load() }} />}
+      {!s.voided && hasReturns && <p>To void this sale, void its returns first.</p>}
+      {returning && (
+        <ReturnForm type="sale" walkIn={s.walkIn} docId={s.id} docNo={s.docNo} billDate={s.date}
+          lines={s.lines.map((l) => ({ ...l, unitPaisa: l.unitPricePaisa }))}
+          onCancel={() => setReturning(false)} onDone={() => { setReturning(false); void load() }} />
+      )}
       <table className="w-full text-left">
         <thead><tr className="border-b border-rule">
-          <th className="py-2">Item</th><th className="text-right">Quantity</th><th className="text-right">Price</th>
+          <th className="py-2">Item</th><th className="text-right">Quantity</th><th className="text-right">Returned</th><th className="text-right">Price</th>
           <th className="text-right">Total</th><th className="text-right">Cost</th><th className="text-right">Profit</th>
         </tr></thead>
         <tbody>
           {s.lines.map((l) => (
             <tr key={l.id} className={`border-b border-rule ${l.totalPaisa < l.costPaisa ? 'bg-red-100' : ''}`}>
-              <td className="py-1.5">{l.label}</td><td className="text-right">{l.qty}</td>
+              <td className="py-1.5">{l.label}</td><td className="text-right">{l.qty}</td><td className="text-right">{l.returnedQty || '-'}</td>
               <td className="text-right">{formatMoney(l.unitPricePaisa)}</td><td className="text-right">{formatMoney(l.totalPaisa)}</td>
-              <td className="text-right">{formatMoney(l.costPaisa)}</td><td className="text-right">{formatMoney(l.totalPaisa - l.costPaisa)}</td>
+              <td className="text-right">{formatMoney(l.costPaisa)}</td><td className="text-right">{formatMoney(keptProfit(l))}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <ReturnList rows={s.returns} extra={(r) => (r.refundPaisa ? `, cash back Rs. ${formatMoney(r.refundPaisa)}` : '')}
+        effect={(r) => `The pieces leave stock again${r.refundPaisa ? ' and the cash refund is voided too' : ''}.`}
+        onVoid={async (returnId, reason) => { await call('saleReturns.void', { id: returnId, reason }); await load() }} />
       <div className="text-right">
         <p>Discount: Rs. {formatMoney(s.discountPaisa)}</p>
         <p className="font-semibold">Total: Rs. {formatMoney(s.totalPaisa)}</p>

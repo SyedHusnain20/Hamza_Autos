@@ -6,6 +6,8 @@ import { businessDate } from '../../shared/time'
 import { assertEntryDate } from './dates'
 import { all, audit, run, sum, write } from './db'
 import { listExpenses } from './expenses'
+import { listMoves } from './moves'
+import { NET_PROFIT } from './sales'
 import { cashBalance, profitAndLoss } from './ledger'
 import { listParties } from './parties'
 import { getSetting } from './settings'
@@ -39,9 +41,11 @@ export function dayTotals(db: Database, date: string): DayTotals {
 export function cashLines(db: Database, date: string): CashLine[] {
   const payments = (method: Method, direction: 'in' | 'out') => sum(db, `SELECT sum(amount_paisa) FROM payments
     WHERE status = 'posted' AND method = ? AND direction = ? AND business_date = ?`, method, direction, date)
+  const moved = (column: 'from_method' | 'to_method', method: Method) => sum(db, `SELECT sum(amount_paisa) FROM money_moves
+    WHERE status = 'posted' AND ${column} = ? AND business_date = ?`, method, date)
   return METHODS.map((method) => {
-    const into = payments(method, 'in')
-    const out = payments(method, 'out') + sum(db,
+    const into = payments(method, 'in') + moved('to_method', method)
+    const out = payments(method, 'out') + moved('from_method', method) + sum(db,
       `SELECT sum(amount_paisa) FROM expenses WHERE status = 'posted' AND method = ? AND business_date = ?`, method, date)
     const closing = cashBalance(db, method, date)
     return { method, opening: closing - into + out, in: into, out, closing }
@@ -82,7 +86,7 @@ export function getDay(db: Database, date: string): Day {
     cash: cashLines(db, date),
     closing: closingOf(db, date),
     sales: list<Day['sales'][number]>(`SELECT s.doc_no docNo, c.name customer, s.total_paisa total, ${RECEIVED} received,
-      s.total_paisa - s.cogs_paisa profit, s.status = 'voided' voided
+      ${NET_PROFIT} profit, s.status = 'voided' voided
       FROM sales s JOIN customers c ON c.id = s.customer_id WHERE s.business_date = ? ORDER BY s.id`, date),
     purchases: list<Day['purchases'][number]>(`SELECT p.doc_no docNo, s.name supplier, p.total_paisa total,
       coalesce((SELECT sum(amount_paisa) FROM payments WHERE purchase_id = p.id AND direction = 'out' AND status = 'posted'), 0) paid,
@@ -95,6 +99,7 @@ export function getDay(db: Database, date: string): Day {
       WHERE p.business_date = ? ORDER BY p.id`, date).map((r) => ({ ...r, refund: Boolean(r.refund) })),
     expenses: listExpenses(db, { from: date, to: date, text: '' }).reverse()
       .map((e) => ({ docNo: e.docNo, category: e.category, method: e.method, amount: e.amountPaisa, note: e.note, voided: e.voided })),
+    moves: listMoves(db, date, date).reverse(),
     returns: list<Day['returns'][number]>(`SELECT r.doc_no docNo, 'sale' type, c.name party, r.total_paisa total,
         r.status = 'voided' voided, r.created_at at FROM sale_returns r JOIN sales s ON s.id = r.sale_id
         JOIN customers c ON c.id = s.customer_id WHERE r.business_date = ?

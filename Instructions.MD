@@ -1,64 +1,61 @@
-# Auto Parts Khata: Phase 9 (Daily Ledger, Expenses, Profit and Loss, Dashboard)
+# Auto Parts Khata: Phase 10 (Returns, Voids, Stock Adjustments, Money Entries)
 
-## Changes in Phase 9
+## Changes in Phase 10
 
 **What was built**
-- **Dashboard:** today's sales, gross profit, net profit, cash in hand, total customers owe us, total we owe suppliers.
-- **Expenses:** add, list, search, date filter, void. Categories can be added, renamed and archived.
-- **Daily ledger, Day book:** totals for a chosen day; cash, bank and wallet with opening, in, out and closing; lists of sales, purchases, money in, money out, expenses, returns and stock adjustments.
-- **Close day:** type the counted cash. The app keeps expected, counted and difference.
-- **Daily ledger, Profit and loss:** any date range, with today and this month buttons.
-- **Purchases:** a back-dated purchase now asks before saving.
+- **Sale return:** open a bill and press **Return items**. The screen shows the return value and the cash to give back before you save.
+- **Purchase return:** the same button on a purchase.
+- **Voiding a return:** from the list of returns under the bill or purchase. A reason is required.
+- **Items > Adjustments:** list, search, filter by date and reason, void. Click an item name for its history.
+- **Fix stock:** now has a date and asks before saving a back-dated one.
+- **Item history:** shows the reason of each adjustment.
+- **Daily ledger > Transfers and owner money:** move money between cash, bank and wallet, or record money the owner took or added. It does not change profit. These also show in the Day book.
+- **Sales:** profit is now net of returns, and returned pieces are shown.
 
-**Your decisions (D-49 to D-58 in the roadmap)**
-1. "Received" is customer money only, in all methods. Refunds are shown separately.
-2. "Credit given" is the unpaid part of each bill. A voided payment does not count.
-3. Close day is cash only. It can be done again; the old figures are logged.
-4. Entries before the first day of use are refused.
-5. Future-dated entries are refused.
-6. An expense larger than the money held only warns.
-7. Voided entries stay in lists, marked VOID, and are not counted.
-8. Back-dated purchases ask for confirmation.
-9. The dashboard shows both profits and sales as billed. Advances are not taken off the totals.
-10. Changing opening cash or the first day of use asks first and is logged. The first day cannot move past existing entries.
+**Your decisions (D-59 to D-66 in the roadmap)**
+1. Transfer and Owner took / added money were added.
+2. A named customer gets cash only up to the advance held after the return, and never more than the return. A walk-in gets the full value.
+3. Return refunds are cash only.
+4. A return or void restores archived items, customers and suppliers when stock or money lands on them.
+5. A return cannot be dated before its bill.
+6. Back-dated returns and adjustments ask first.
+7. The bill does not change after a return. There is no return slip.
+8. Sale profit is net of returns.
+9. A purchase return records no money. Use Payments > Refund from supplier.
 
 **Choices I made (tell me if you want any changed)**
-- Profit and loss is a second tab inside Daily ledger.
-- The expense warning compares with the money held today, even for a back-dated expense.
-- Voided entries do not stop the first day of use being moved later.
-- "Credit given" is not reduced by a sale return. Returns have their own box.
-- A first day of use in the future is still allowed. Nothing dated can be saved until that day.
+- Money entries are a third tab in Daily ledger. Their numbers start with MV.
+- Taking more money than the books show only warns, like an expense.
+- While a bill has a return, its Void button is hidden.
+- The Returned column and profit per line count only the pieces the customer kept.
 
 **Things to know**
-- **There is no way to record cash taken home or deposited in the bank.** Close day will show it as short. Do not enter it as an expense, because that lowers profit. This needs your decision (see the end of this file).
-- Voiding an old expense or payment changes that day's figures and every day after it.
-- Counting the cash does not correct the app's cash. A shortage stays until you find the missing entry.
-- Entries you already made with a date before the first day of use stay, and still count in cash.
-- In the day's sales list, the profit on each line ignores returns. The totals include them.
+- A customer who paid a bill in full but still owes an older balance gets **no cash** on a return. The value reduces the old balance.
+- In the Day book, a sale's profit includes its returns even if they happened on a later day. The day's totals count each return on its own date, so the rows may not add up to the total.
+- The money entries list shows the newest 500.
 
 **Files added**
-- `src/main/services/`: `dates.ts`, `daybook.ts`
-- `src/shared/ledger.ts`
-- `src/renderer/screens/`: `DashboardScreen.tsx`, `expenses/` (3 files), `ledger/` (5 files)
-- `tests/`: `unit/ledger.test.ts`, `property/ledger.test.ts`, `e2e/ledger.spec.ts`
-- `docs/phase-9-notes.md`
+- `src/main/db/migrations/0005_money_moves.sql`, `src/main/services/moves.ts`
+- `src/renderer/screens/`: `ReturnForm.tsx`, `ReturnList.tsx`, `VoidBox.tsx`, `items/Adjustments.tsx`, `ledger/MovesView.tsx`
+- `tests/unit/returns.test.ts`, `tests/unit/moves.test.ts`, `tests/e2e/returns.spec.ts`
 
 **Files changed**
-- `src/main/app-api.ts`
-- `src/main/services/`: `expenses`, `ledger`, `settings`, `db`, `payments`, `sales`, `purchases`, `returns`, `adjustments`
-- `src/shared/`: `channels`, `errors`, `ipc`, `schemas/documents`
-- `src/renderer/screens/`: `Shell`, `SettingsScreen`, `PaymentsScreen`, `PurchaseForm`, `SaleForm`
-- `docs/Auto-Parts-Khata-Roadmap.md`
+- `src/main/`: `app-api.ts`, `db/migrate.ts`, and services `returns`, `adjustments`, `sales`, `purchases`, `daybook`, `ledger`, `items`, `settings`, `db`
+- `src/shared/`: channels, ipc, errors, items, ledger, sales, purchases, schemas
+- `src/renderer/`: `ui.tsx`, sale and purchase views, sales list, items screens, ledger screens
+- `tests/property/`: both files. The roadmap in `docs/`.
 
-**Files deleted:** none. **New packages:** none. **Database migration:** none.
+No files deleted. No new packages.
 
-**Not finished:** return screens and the adjustments screen (Phase 10). Stock value, low-stock count, reports and Excel export (Phase 11).
+**Database:** migration `0005` adds one table. A copy of your database is made automatically before it runs (`...before-v5.bak`).
 
-## How to run the app
+**Not built or not checked**
+- Nothing was run on Windows. Phase 9 has not been confirmed on your PC either, so test both.
+- The installer (`npm run dist`) and real printing were not checked.
 
-Before anything, open your current app and use **Settings > Back up now**. Then close it.
+## How to run
 
-Unzip into a new folder and keep the old folder until you are happy. Your data is in the Windows app-data folder, so it stays.
+In your current app, use **Settings > Back up now**, then close it. Unzip into a new folder and keep the old one until you are happy. Your data is in the Windows app-data folder, so it stays.
 
 ```powershell
 cd <new folder>
@@ -67,63 +64,52 @@ npm run setup
 npm run dev
 ```
 
-The lock screen appears. After your password, the **Dashboard** opens with figures. **Expenses** and **Daily ledger** now work.
+After your password, the Dashboard opens as before. Once upgraded, this data cannot be opened by the Phase 9 app. To go back, restore the backup you just made.
 
-## How to test the app
+## How to test
 
 ```powershell
-npm test            # 71 pass
+npm test            # 81 pass
 npm run typecheck   # no errors
 npm run lint        # no errors
 npm run build
-npm run test:e2e    # 5 pass (always build first)
+npm run test:e2e    # 6 pass (always build first)
 ```
 
-Optional full random run, a few minutes: `$env:PROPERTY_RUNS=10000; npm test`, then `Remove-Item Env:PROPERTY_RUNS`. If it reports a timeout, your PC ran past the time limit; send me the message.
+Optional full random run, a few minutes: `$env:PROPERTY_RUNS=10000; npm test`, then `Remove-Item Env:PROPERTY_RUNS`.
 
 ### Manual test on empty data
 
-This uses a throwaway data folder, so your own data is not touched.
-
 ```powershell
-$env:APK_USER_DATA = "$env:TEMP\apk-phase9"
+$env:APK_USER_DATA = "$env:TEMP\apk-phase10"
 npm run dev
 ```
 
-In setup, set **First day of use** to one week ago, **Cash** to 10000, and pick an empty test folder for backups (not your real one).
+In setup, set **First day of use** to one week ago, **Cash** to 10000, and pick an empty test folder for backups.
 
-1. Add item Bearing, NSK, code 6204: quantity 10, cost 100.
-2. Add customer Ali. Add a supplier with opening balance 5,000.
-3. Sell 5 pieces to Ali at 300, received now 1,000.
-4. Payments: pay the supplier 3,000 in cash.
-5. Expenses: add 300, Rent, cash.
-6. Items: Fix stock, remove 1 piece, reason Damaged.
-7. Dashboard: sales 1,500; gross profit 1,000; net profit 600; cash 7,700; customers owe 500; we owe 2,000.
-8. Daily ledger: received 1,000; credit given 500; stock loss 100. Cash: opening 10,000, in 1,000, out 3,300, closing 7,700.
-9. Close day with 7600. It shows "Short by Rs. 100".
-10. Void the expense. The close-day box says the app now expects 8,000. Net profit is 900.
-11. Profit and loss: This month shows the same net profit, 900.
-12. New expense dated yesterday: it warns; "Save anyway" saves it. A date older than one week, or tomorrow, is refused.
-13. New purchase dated yesterday: it asks before saving.
-14. Settings: change opening cash. It asks before saving.
-15. Expenses > Categories: add one, rename it, archive it. It no longer appears in a new expense.
+1. Add item Bearing, NSK, 6204: quantity 10, cost 100. Add customer Ali and a supplier.
+2. Purchase 10 at 120 from the supplier, paid nothing.
+3. Sell 5 at 150 to Walk-in, received 750. Open the bill, **Return items**, 2. Cash to give back is 300. Save. Bill profit is 120. Items shows 17 pieces, value 1,870.
+4. Sell 2 at 150 to Ali, received 100. Return 2 with **Give cash back**. Value 300, cash 100. Ali owes nothing.
+5. Void that return. Ali owes 200 again and stock is 15.
+6. On the purchase, return 2. Value 240. We owe 960, stock 13. Void it: we owe 1,200, stock 15.
+7. Items: Fix stock, remove 1, Damaged. Adjustments shows -110. Net profit on the Dashboard is 90. Void it: net profit is 200.
+8. Daily ledger > Transfers and owner money: transfer 5,000 from cash to bank. Dashboard cash is 5,550.
+9. Owner took 550 from cash. Cash is 5,000. Void the entry: cash is 5,550.
+10. Fix stock dated yesterday: it asks "Save anyway".
+11. Daily ledger > Day book: returns, adjustments and money entries are listed, voided ones marked VOID.
 
 When finished, close the app and run `Remove-Item Env:APK_USER_DATA`.
-
-## Decision needed before go-live
-
-The shopkeeper will take cash home and move money to the bank. The app has no entry for either. I suggest two new entries that change money but not profit: **Transfer** (cash to bank or wallet, and back) and **Owner took / added money**. It needs a small database change. It could be done before or with Phase 10.
 
 ## Commit message
 
 ```
-feat(ledger): add expenses, day book, profit and loss and dashboard
+feat(returns): add returns, adjustments screen and money entries
 
-- add expense categories, expense entry, list and void
-- add daily totals, money by method, close day and profit and loss
-- refuse future dates and dates before the first day of use
-- confirm back-dated purchases and opening cash changes
-
-Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01R7kxp8axDGJzNt3XYfMK9t
+- add sale and purchase returns with voids
+- cap a named customer's cash refund at the advance held
+- add adjustments list, filters and void; date Fix stock
+- add transfers and owner money (migration 0005)
+- show sale profit net of returns
+- extend property tests to returns and money entries
 ```

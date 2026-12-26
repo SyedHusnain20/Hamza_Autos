@@ -26,6 +26,7 @@ const FRIENDLY: Record<string, string> = {
   UNIT_COST_REQUIRED: 'Enter the cost per piece.',
   PARTY_HAS_BALANCE: 'There is still a balance on this khata, so it cannot be archived.',
   PURCHASE_HAS_RETURNS: 'This purchase has returns. Void the returns first.',
+  RETURN_TOO_MANY: 'You cannot return more pieces than are left on the bill.',
   ALREADY_VOIDED: 'This entry is already voided.',
   NOT_ALLOWED: 'The app is locked. Close it and open it again.',
   BACKUP_INVALID: 'This file is not a usable backup. Choose another one.',

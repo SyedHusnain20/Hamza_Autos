@@ -1,6 +1,6 @@
 # Auto Parts Khata: Project Roadmap and Master Specification
 
-**Version:** 1.0 | **Date:** 24 December 2026 | **Status:** Phases 2 to 9 built (see Instructions.MD and docs/phase-9-notes.md)
+**Version:** 1.0 | **Date:** 24 December 2026 | **Status:** Phases 2 to 10 built (see Instructions.MD and docs/phase-10-notes.md)
 **Working title:** Auto Parts Khata (rename freely)
 **Developer:** Engr. Syed Hasnain Zainulabdin, freelance developer at R&R Digital Solutions (Hyderabad, Sindh, Pakistan)
 **Developer background (so you can calibrate explanations):** strong in Python and TypeScript, has shipped an offline Electron + TypeScript + better-sqlite3 desktop app ("Ghousia Chicken Khata") for a chicken-shop client. This project reuses that approach and adds stock management and profit calculation.
@@ -157,6 +157,14 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-56 | Back-dated purchases ask for confirmation, like sales and payments | DECIDED |
 | D-57 | Dashboard shows gross and net profit and sales as billed; receivable and payable exclude advances | DECIDED |
 | D-58 | Changing opening cash or the go-live date asks for confirmation and is logged; go-live cannot move past existing entries | DECIDED |
+| D-59 | Transfer between cash, bank and wallet, and owner took or added money, move money without touching profit | DECIDED |
+| D-60 | A named customer’s return gives cash up to the advance held after the return is credited, and never more than the return; walk-in gets the full value; cash only | DECIDED |
+| D-61 | A return or void that puts stock or money on an archived item, customer or supplier restores it | DECIDED |
+| D-62 | A return dated before its sale or purchase is refused | DECIDED |
+| D-63 | Back-dated returns and adjustments ask for confirmation; adjustments have a date | DECIDED |
+| D-64 | The bill is unchanged by a return; no return slip; the return shows on the statement | DECIDED |
+| D-65 | Profit on sale rows is net of returns, and returned quantities are shown | DECIDED |
+| D-66 | A purchase return has no money-back option; use Payments, Refund from supplier | DECIDED |
 
 ---
 
@@ -368,6 +376,8 @@ Ledger entries are derived from documents (never typed separately):
 ### 4.7 Cash
 
 For each method: cash balance = opening + payments in - payments out - expenses paid by that method. "Cash in hand" is the cash method balance.
+
+Transfers and owner money (D-59) also count: each place gains what is moved into it and loses what is moved out. They never enter profit and loss.
 
 ### 4.8 Immutability, voids and ordering
 
@@ -876,12 +886,12 @@ auto-parts-khata/
 **Effort:** 6-7 days.
 
 **Tasks**
-- [ ] Sale return form (choose sale, lines, quantities; quantity capped at sold minus already returned); credit to the customer; optional "refund cash now".
-- [ ] Purchase return form with the same structure for suppliers.
-- [ ] Stock adjustments screen (list, filters, history per item) and finish the **Fix stock** dialog started in Phase 7 (reasons, cost required for positive adjustments at zero quantity).
-- [ ] Make void flows consistent across all document types (reason required, reversal movements, VOID marking).
-- [ ] Edge cases: bill discount proportion on returns; returns after partial payment; return of a line whose item was later archived; voiding a return.
-- [ ] Extend property tests to include returns and adjustments.
+- [x] Sale return form (choose sale, lines, quantities; quantity capped at sold minus already returned); credit to the customer; optional "refund cash now".
+- [x] Purchase return form with the same structure for suppliers.
+- [x] Stock adjustments screen (list, filters, history per item) and finish the **Fix stock** dialog started in Phase 7 (reasons, cost required for positive adjustments at zero quantity).
+- [x] Make void flows consistent across all document types (reason required, reversal movements, VOID marking).
+- [x] Edge cases: bill discount proportion on returns; returns after partial payment; return of a line whose item was later archived; voiding a return.
+- [x] Extend property tests to include returns and adjustments.
 
 **Done when:** worked example step 4 passes; return then void-return round-trips to the exact prior state; the property tests including returns and adjustments pass 10,000 sequences; negative adjustments appear as stock loss in the P&L.
 

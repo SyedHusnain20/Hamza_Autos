@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ItemMovement, ItemRow } from '../../../shared/items'
+import { ADJUSTMENT_REASONS, type ItemMovement, type ItemRow } from '../../../shared/items'
 import { formatMoney } from '../../../shared/money'
 import type { MovementType } from '../../../shared/movements'
 import { Button, call, useToast } from '../../ui'
@@ -10,7 +10,7 @@ const LABEL: Record<MovementType, string> = {
   sale_return_void: 'Customer return voided', adjustment: 'Adjustment', adjustment_void: 'Adjustment voided'
 }
 
-export function History({ item, onClose }: { item: ItemRow; onClose: () => void }) {
+export function History({ item, onClose }: { item: Pick<ItemRow, 'id' | 'name' | 'company' | 'code'>; onClose: () => void }) {
   const [rows, setRows] = useState<ItemMovement[]>()
   const toast = useToast()
   useEffect(() => { call('items.movements', { id: item.id }).then(setRows, (e: Error) => toast(e.message, true)) }, [item.id])
@@ -29,7 +29,7 @@ export function History({ item, onClose }: { item: ItemRow; onClose: () => void 
           <tbody>
             {rows.map((m) => (
               <tr key={m.id} className="border-b border-rule">
-                <td className="py-1.5">{m.date}</td><td>{LABEL[m.type]}</td><td>{m.docNo}</td>
+                <td className="py-1.5">{m.date}</td><td>{LABEL[m.type]}{m.reason && `: ${ADJUSTMENT_REASONS[m.reason]}`}</td><td>{m.docNo}</td>
                 <td>{m.qty > 0 ? `+${m.qty}` : m.qty}</td><td>{formatMoney(m.valuePaisa)}</td>
                 <td>{m.qtyAfter}</td><td>{formatMoney(m.valueAfterPaisa)}</td>
               </tr>

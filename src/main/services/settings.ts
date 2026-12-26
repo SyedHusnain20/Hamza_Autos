@@ -20,7 +20,7 @@ export function readSettings(db: Database): Settings {
   return { ...text, goLiveDate: text.goLiveDate || businessDate(), openingCash: { cash: cash('cash'), bank: cash('bank'), wallet: cash('wallet') } }
 }
 
-const DATED = ['sales', 'purchases', 'payments', 'sale_returns', 'purchase_returns', 'stock_adjustments', 'expenses']
+const DATED = ['sales', 'purchases', 'payments', 'sale_returns', 'purchase_returns', 'stock_adjustments', 'expenses', 'money_moves']
 
 export function saveSettings(db: Database, s: Settings): void {
   write(db, () => {
