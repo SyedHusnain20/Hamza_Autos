@@ -16,7 +16,7 @@ test('items: keyboard entry, duplicate refused, search, history and rename', asy
   await page.getByLabel('I have written it down').check()
   await page.getByRole('button', { name: 'Continue' }).click()
 
-  await page.getByRole('link', { name: 'Items' }).click()
+  await page.getByRole('link', { name: 'Items', exact: true }).click()
   await page.getByRole('button', { name: 'New item' }).click()
   await page.getByLabel('New warehouse').fill('Shop')
   await page.getByLabel('New warehouse').press('Enter')

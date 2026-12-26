@@ -36,11 +36,10 @@ test('void asks about money already paid; refund and advance give different bala
   }
 })
 
-test('paying more than the total and buying into archived records are refused, and nothing is saved', () => {
+test('buying into archived records is refused, and nothing is saved', () => {
   const s = bought(0)
   const line = { itemId: s.itemId, qty: 1, unitCostPaisa: rs(100) }
   const base = { supplierId: s.supplier, businessDate: D, lines: [line] }
-  expect(() => createPurchase(s.db, { ...base, paidPaisa: rs(101) })).toThrow('PAID_TOO_MUCH')
   const empty = s.item('B')
   s.db.prepare('UPDATE items SET archived = 1 WHERE id = ?').run(empty)
   expect(() => createPurchase(s.db, { ...base, lines: [line, { ...line, itemId: empty }] })).toThrow('archived')
@@ -53,6 +52,42 @@ test('voiding brings an archived supplier back when a balance appears', () => {
   archiveParty(s.db, 'supplier', s.supplier, true)
   voidPurchase(s.db, { id: s.id, reason: 'mistake', payment: 'keep' })
   expect(getParty(s.db, 'supplier', s.supplier)).toMatchObject({ archived: false, balancePaisa: rs(-12000) })
+})
+
+/** We owe 100,000, buy 24,000 and pay 74,000 with it. */
+function overpaid() {
+  const s = shop()
+  updateParty(s.db, 'supplier', { id: s.supplier, name: 'Karachi Traders', openingBalancePaisa: rs(100_000) })
+  const item = s.item('A')
+  const id = createPurchase(s.db, {
+    supplierId: s.supplier, businessDate: D, paidPaisa: rs(74_000), lines: [{ itemId: item, qty: 20, unitCostPaisa: rs(1200) }]
+  })
+  const balance = () => getParty(s.db, 'supplier', s.supplier).balancePaisa
+  return { ...s, id, balance }
+}
+
+test('paying more than the purchase pays off older dues', () => {
+  const s = overpaid()
+  expect(s.balance()).toBe(rs(50_000))
+  expect(verifyData(s.db)).toEqual([])
+})
+
+test('voiding an overpaid purchase: only the purchase total comes back, the extra stays paid', () => {
+  for (const [payment, refunded, balance] of [['refund', 24_000, 50_000], ['keep', 0, 26_000]] as const) {
+    const s = overpaid()
+    voidPurchase(s.db, { id: s.id, reason: 'mistake', payment })
+    expect(s.db.prepare("SELECT coalesce(sum(amount_paisa), 0) FROM payments WHERE direction = 'in'").pluck().get()).toBe(rs(refunded))
+    expect(s.balance()).toBe(rs(balance))
+    expect(verifyData(s.db)).toEqual([])
+  }
+})
+
+test('voiding a free purchase that had money paid with it records no refund', () => {
+  const s = shop()
+  const item = s.item('A')
+  const id = createPurchase(s.db, { supplierId: s.supplier, businessDate: D, paidPaisa: rs(500), lines: [{ itemId: item, qty: 1, unitCostPaisa: 0 }] })
+  voidPurchase(s.db, { id, reason: 'mistake' })
+  expect(getParty(s.db, 'supplier', s.supplier).balancePaisa).toBe(rs(-500))
 })
 
 test('a change to an opening balance is recorded', () => {

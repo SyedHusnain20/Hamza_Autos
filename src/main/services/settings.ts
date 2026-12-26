@@ -16,11 +16,10 @@ const TEXT = {
 
 export function readSettings(db: Database): Settings {
   const text = Object.fromEntries(Object.entries(TEXT).map(([k, key]) => [k, getSetting(db, key)])) as Record<keyof typeof TEXT, string>
-  const cash = (m: string) => Number(getSetting(db, `opening_cash_${m}`) || 0)
-  return { ...text, goLiveDate: text.goLiveDate || businessDate(), openingCash: { cash: cash('cash'), bank: cash('bank'), wallet: cash('wallet') } }
+  return { ...text, goLiveDate: text.goLiveDate || businessDate() }
 }
 
-const DATED = ['sales', 'purchases', 'payments', 'sale_returns', 'purchase_returns', 'stock_adjustments', 'expenses', 'money_moves']
+const DATED = ['sales', 'purchases', 'payments', 'sale_returns', 'purchase_returns', 'stock_adjustments', 'expenses']
 
 export function saveSettings(db: Database, s: Settings): void {
   write(db, () => {
@@ -32,7 +31,7 @@ export function saveSettings(db: Database, s: Settings): void {
       if (earlier) throw new DomainError('GO_LIVE_TOO_LATE',
         `There are entries before ${s.goLiveDate}, so the first day of use cannot be moved there.`)
     }
-    // These change every past cash figure, so the old and new values are kept
+    // This decides which dates are accepted, so the old and new values are kept
     const record = (key: string, value: string) => {
       const old = getSetting(db, key)
       if (old && old !== value) audit(db, 'setting', key, null, `${old} -> ${value}`)
@@ -43,6 +42,5 @@ export function saveSettings(db: Database, s: Settings): void {
       if (key === 'go_live_date') record(key, value)
       else setSetting(db, key, value)
     }
-    for (const [method, paisa] of Object.entries(s.openingCash)) record(`opening_cash_${method}`, String(paisa))
   })
 }

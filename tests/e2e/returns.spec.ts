@@ -6,12 +6,11 @@ import { join } from 'node:path'
 const dir = () => mkdtempSync(join(tmpdir(), 'apk-e2e-'))
 const today = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10)
 
-test('sale and purchase returns, their voids, stock adjustment and money moves', async () => {
+test('sale and purchase returns, their voids, stock adjustment', async () => {
   test.setTimeout(120_000)
   const app = await _electron.launch({ args: ['.'], env: { ...process.env, APK_USER_DATA: dir() } as Record<string, string> })
   const page = await app.firstWindow()
   await page.getByLabel('First folder (for example OneDrive)').fill(dir())
-  await page.getByLabel('Cash', { exact: true }).fill('1000')
   await page.getByLabel('Password (at least 6 characters)', { exact: true }).fill('secret1')
   await page.getByLabel('Type it again', { exact: true }).fill('secret1')
   await page.getByRole('button', { name: 'Finish setup' }).click()
@@ -38,7 +37,7 @@ test('sale and purchase returns, their voids, stock adjustment and money moves',
   }, today)
 
   // Sale return: cash is limited to the advance left after the credit
-  await page.getByRole('link', { name: 'Sales' }).click()
+  await page.getByRole('link', { name: 'Sales', exact: true }).click()
   await page.getByRole('button', { name: 'SL-000001' }).click()
   await page.getByRole('button', { name: 'Return items' }).click()
   await page.getByLabel(/^Return pieces of/).fill('3')
@@ -60,7 +59,7 @@ test('sale and purchase returns, their voids, stock adjustment and money moves',
   await expect(page.getByTestId('sale-profit')).toContainText('Rs. 100')
 
   // Purchase return and its void
-  await page.getByRole('link', { name: 'Purchases' }).click()
+  await page.getByRole('link', { name: 'Purchases', exact: true }).click()
   await page.getByRole('button', { name: 'PU-000001' }).click()
   await page.getByRole('button', { name: 'Return items' }).click()
   await page.getByLabel(/^Return pieces of/).fill('2')
@@ -72,7 +71,7 @@ test('sale and purchase returns, their voids, stock adjustment and money moves',
   await expect(page.getByText('VOID: not sent')).toBeVisible()
 
   // Fix stock, then find it in the adjustments list, see history, void it
-  await page.getByRole('link', { name: 'Items' }).click()
+  await page.getByRole('link', { name: 'Items', exact: true }).click()
   await page.getByTestId('item-row').click()
   await page.getByRole('button', { name: 'Fix stock' }).click()
   await page.getByLabel('Change', { exact: true }).selectOption('remove')
@@ -89,24 +88,8 @@ test('sale and purchase returns, their voids, stock adjustment and money moves',
   await expect(page.getByRole('cell', { name: 'Voided: found it' })).toBeVisible()
   await page.screenshot({ path: 'test-results/adjustments.png' })
 
-  // Cash deposited in the bank, then money taken home
-  await page.getByRole('link', { name: 'Daily ledger' }).click()
-  await page.getByRole('button', { name: 'Transfers and owner money' }).click()
-  await page.getByRole('button', { name: 'New entry' }).click()
-  await page.getByLabel('Amount (Rs.)').fill('600')
-  await page.getByRole('button', { name: 'Save entry' }).click()
-  await page.getByRole('button', { name: 'New entry' }).click()
-  await page.getByLabel('What happened').selectOption('owner_took')
-  await page.getByLabel('Amount (Rs.)').fill('5000')
-  await page.getByRole('button', { name: 'Save entry' }).click()
-  await expect(page.getByRole('alert')).toContainText('more than the Rs. 500')
-  await page.getByRole('button', { name: 'Save anyway' }).click()
-  await page.getByRole('button', { name: 'Void MV-000002' }).click()
-  await page.getByLabel('Reason').fill('wrong amount')
-  await page.getByRole('button', { name: 'Void this entry' }).click()
-  await expect(page.getByRole('cell', { name: 'VOID', exact: true })).toBeVisible()
-  await page.screenshot({ path: 'test-results/moves.png' })
-  await page.getByRole('link', { name: 'Dashboard' }).click()
-  await expect(page.getByTestId('Cash in hand')).toContainText('Rs. 500')
+  // Every return and adjustment was voided, so only the sale counts
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await expect(page.getByTestId('Profit after expenses')).toContainText('Rs. 100')
   await app.close()
 })

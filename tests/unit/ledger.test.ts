@@ -1,10 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createAdjustment } from '../../src/main/services/adjustments'
-import { closeDay, getDashboard, getDay } from '../../src/main/services/daybook'
+import { getDashboard, getDay } from '../../src/main/services/daybook'
 import {
   archiveCategory, createCategory, createExpense, listExpenses, renameCategory, voidExpense
 } from '../../src/main/services/expenses'
-import { cashBalance, profitAndLoss } from '../../src/main/services/ledger'
+import { profitAndLoss } from '../../src/main/services/ledger'
 import { createPayment, voidPayment } from '../../src/main/services/payments'
 import { createPurchase, voidPurchase } from '../../src/main/services/purchases'
 import { createPurchaseReturn, createSaleReturn } from '../../src/main/services/returns'
@@ -17,12 +17,11 @@ const at = (date: string) => vi.setSystemTime(new Date(`${date}T07:00:00Z`))
 const BEFORE = '2026-12-23'
 const NEXT = '2026-12-25'
 
-function open(goLive = '2026-12-01', cash = rs(10000)) {
+function open(goLive = '2026-12-01') {
   vi.useFakeTimers({ toFake: ['Date'] })
   at(NEXT)
   const s = shop()
   setSetting(s.db, 'go_live_date', goLive)
-  setSetting(s.db, 'opening_cash_cash', String(cash))
   return s
 }
 afterEach(() => { vi.useRealTimers() })
@@ -34,19 +33,19 @@ const spend = (s: ReturnType<typeof open>, amount: number, date = D, method: 'ca
   createExpense(s.db, { categoryId: 1, amountPaisa: rs(amount), method, businessDate: date })
 const audits = (s: ReturnType<typeof open>) =>
   s.db.prepare('SELECT action, entity, details FROM audit_log ORDER BY id').all() as { action: string; entity: string; details: string }[]
-const cashOf = (s: ReturnType<typeof open>, date: string) => getDay(s.db, date).cash[0]!
 
-test('cash is opening plus movements: 10,000 + 1,000 - 3,000 - 500 - 200 = 7,300', () => {
+test('buying 100,000 of stock is not a loss: selling pieces that cost 4,000 for 5,000 is 1,000 profit', () => {
   const s = open()
-  // The customer holds an advance of 200 first, so that it can be refunded
-  s.db.prepare('UPDATE customers SET opening_balance_paisa = ? WHERE id = ?').run(rs(800), s.customer)
-  pay(s, 'in', 'customer', 1000)
-  pay(s, 'out', 'supplier', 3000)
-  spend(s, 500)
-  pay(s, 'out', 'customer', 200)
-  expect(cashOf(s, D)).toEqual({ method: 'cash', opening: rs(10000), in: rs(1000), out: rs(3700), closing: rs(7300) })
-  expect(getDay(s.db, D).totals).toMatchObject({ received: rs(1000), paidToSuppliers: rs(3000), customerRefunds: rs(200), expenses: rs(500) })
-  expect(cashOf(s, NEXT)).toMatchObject({ opening: rs(7300), in: 0, out: 0, closing: rs(7300) })
+  const a = s.item('A')
+  createPurchase(s.db, { supplierId: s.supplier, businessDate: D, paidPaisa: rs(60_000), lines: [{ itemId: a, qty: 100, unitCostPaisa: rs(1000) }] })
+  createSale(s.db, { customerId: s.customer, businessDate: D, lines: [{ itemId: a, qty: 4, unitPricePaisa: rs(1250) }] })
+  const profit = () => profitAndLoss(s.db, D, D)
+  expect(profit()).toMatchObject({ sales: rs(5000), cogs: rs(4000), grossProfit: rs(1000), netProfit: rs(1000) })
+  // Money moving either way changes what is owed, never the profit
+  pay(s, 'in', 'customer', 3000)
+  pay(s, 'out', 'supplier', 20_000)
+  expect(profit()).toMatchObject({ grossProfit: rs(1000), netProfit: rs(1000) })
+  expect(getDay(s.db, D).totals).toMatchObject({ purchases: rs(100_000), received: rs(3000), paidToSuppliers: rs(80_000) })
 })
 
 test('a day with every kind of entry adds up', () => {
@@ -68,18 +67,15 @@ test('a day with every kind of entry adds up', () => {
 
   const day = getDay(s.db, D)
   expect(day.totals).toEqual({
-    salesCount: 3, sales: rs(1350), saleReturns: rs(150), netSales: rs(1200), cogs: rs(600), grossProfit: rs(600),
-    stockLoss: rs(100), expenses: rs(50), netProfit: rs(450), received: rs(900), creditGiven: rs(800),
+    counterSales: rs(300), khataSales: rs(1050), sales: rs(1350), saleReturns: rs(150), netSales: rs(1200), cogs: rs(600), grossProfit: rs(600),
+    stockLoss: rs(100), expenses: rs(50), netProfit: rs(450), received: rs(900),
     purchases: rs(1000), paidToSuppliers: rs(400), customerRefunds: rs(150), supplierRefunds: 0, purchaseReturns: rs(200)
   })
-  expect(day.cash).toEqual([
-    { method: 'cash', opening: rs(10000), in: rs(600), out: rs(200), closing: rs(10400) },
-    { method: 'bank', opening: 0, in: 0, out: rs(400), closing: rs(-400) },
-    { method: 'wallet', opening: 0, in: rs(300), out: 0, closing: rs(300) }
-  ])
   expect([day.sales.length, day.purchases.length, day.payments.length, day.expenses.length, day.returns.length, day.adjustments.length])
     .toEqual([3, 1, 5, 1, 2, 1])
-  expect(day.sales[0]).toMatchObject({ total: rs(900), received: rs(100), profit: rs(500), voided: false })
+  expect(day.sales[0]).toMatchObject({ walkIn: false, items: 'Bearing - NSK - A', qty: 4, total: rs(900), profit: rs(500), voided: false })
+  expect(day.sales.map((r) => r.walkIn)).toEqual([false, true, false])
+  expect(day.purchases[0]).toMatchObject({ items: 'Bearing - NSK - A', qty: 10, total: rs(1000) })
   expect(day.payments.filter((p) => p.refund)).toMatchObject([{ direction: 'out', amount: rs(150) }])
 })
 
@@ -97,18 +93,9 @@ test('voided entries stay listed, marked, and out of every total', () => {
   const day = getDay(s.db, D)
   expect(Object.values(day.totals).every((v) => v === 0)).toBe(true)
   expect([day.sales, day.purchases, day.expenses, day.payments].map((l) => l.map((r) => r.voided))).toEqual([[true], [true], [true], [true]])
-  expect(cashOf(s, D).closing).toBe(rs(10000))
   expect(() => voidExpense(s.db, { id: expense, reason: 'x' })).toThrowError(expect.objectContaining({ code: 'ALREADY_VOIDED' }))
 })
 
-test('voiding the money received on a bill raises credit given', () => {
-  const s = open()
-  const a = s.item('A', 1, rs(100))
-  createSale(s.db, { customerId: s.customer, businessDate: D, receivedPaisa: rs(150), lines: [{ itemId: a, qty: 1, unitPricePaisa: rs(150) }] })
-  expect(getDay(s.db, D).totals.creditGiven).toBe(0)
-  voidPayment(s.db, { id: 1, reason: 'x' })
-  expect(getDay(s.db, D).totals.creditGiven).toBe(rs(150))
-})
 
 test('profit and loss over a range, with the worked example', () => {
   const s = open()
@@ -128,7 +115,7 @@ test('dates in the future or before the first day of use are refused everywhere'
   const purchase = createPurchase(s.db, { supplierId: s.supplier, businessDate: D, lines: [{ itemId: a, qty: 1, unitCostPaisa: rs(100) }] })
   const saleLine = getSale(s.db, sale).lines[0]!.id
   const purchaseLine = s.db.prepare('SELECT id FROM purchase_lines').pluck().get() as number
-  const snapshot = () => ['sales', 'purchases', 'payments', 'expenses', 'sale_returns', 'purchase_returns', 'stock_adjustments', 'day_closings', 'counters']
+  const snapshot = () => ['sales', 'purchases', 'payments', 'expenses', 'sale_returns', 'purchase_returns', 'stock_adjustments', 'counters']
     .map((t) => s.db.prepare(`SELECT * FROM ${t}`).all())
   const before = snapshot()
 
@@ -140,8 +127,7 @@ test('dates in the future or before the first day of use are refused everywhere'
       () => spend(s, 1, date),
       () => createAdjustment(s.db, { itemId: a, qtyDelta: 1, reason: 'count_correction', businessDate: date }),
       () => createSaleReturn(s.db, { saleId: sale, businessDate: date, lines: [{ saleLineId: saleLine, qty: 1 }] }),
-      () => createPurchaseReturn(s.db, { purchaseId: purchase, businessDate: date, lines: [{ purchaseLineId: purchaseLine, qty: 1 }] }),
-      () => closeDay(s.db, { date, countedPaisa: 0 })
+      () => createPurchaseReturn(s.db, { purchaseId: purchase, businessDate: date, lines: [{ purchaseLineId: purchaseLine, qty: 1 }] })
     ]
     for (const attempt of attempts) expect(attempt).toThrowError(expect.objectContaining({ code }))
   }
@@ -154,23 +140,6 @@ test('the day in Pakistan starts at 19:00 UTC', () => {
   expect(() => spend(s, 1, '2026-12-26')).not.toThrow()
 })
 
-test('closing a day stores the count, shows later changes, and logs a re-close', () => {
-  const s = open()
-  const expense = spend(s, 500)
-  closeDay(s.db, { date: D, countedPaisa: rs(9400), note: 'short' })
-  expect(getDay(s.db, D).closing).toMatchObject({ expected: rs(9500), counted: rs(9400), expectedNow: rs(9500), note: 'short' })
-  expect(audits(s)).toEqual([])
-
-  // Not locked: a later void changes what the app expects, and the stored figures stay
-  voidExpense(s.db, { id: expense, reason: 'x' })
-  expect(getDay(s.db, D).closing).toMatchObject({ expected: rs(9500), expectedNow: rs(10000) })
-
-  closeDay(s.db, { date: D, countedPaisa: rs(10000) })
-  expect(getDay(s.db, D).closing).toMatchObject({ expected: rs(10000), counted: rs(10000), note: '' })
-  expect(audits(s).at(-1)).toMatchObject({ action: 'reclose_day', details: `${D}: was expected ${rs(9500)}, counted ${rs(9400)}, note "short"` })
-  // Counting does not change the books
-  expect(cashBalance(s.db, 'cash')).toBe(rs(10000))
-})
 
 test('expense categories: add, rename, archive; an archived one takes no expense', () => {
   const s = open()
@@ -185,17 +154,17 @@ test('expense categories: add, rename, archive; an archived one takes no expense
   expect(listExpenses(s.db, { text: 'cups' })).toMatchObject([{ docNo: 'EX-000001', category: 'Refreshments', amountPaisa: rs(5) }])
 })
 
-test('dashboard: today, cash in hand, and totals without advances', () => {
+test('dashboard: today’s profit and expenses, and totals without advances', () => {
   const s = open()
   const a = s.item('A', 5, rs(100))
   s.db.prepare('UPDATE suppliers SET opening_balance_paisa = ? WHERE id = ?').run(rs(-700), s.supplier)
   createSale(s.db, { customerId: s.customer, businessDate: NEXT, receivedPaisa: rs(50), lines: [{ itemId: a, qty: 1, unitPricePaisa: rs(150) }] })
   spend(s, 20, NEXT)
-  expect(getDashboard(s.db)).toEqual({ date: NEXT, salesCount: 1, sales: rs(150), grossProfit: rs(50), netProfit: rs(30),
-    cashInHand: rs(10030), receivable: rs(100), payable: 0 })
+  expect(getDashboard(s.db)).toEqual({ date: NEXT, sales: rs(150), expenses: rs(20), grossProfit: rs(50), netProfit: rs(30),
+    receivable: rs(100), payable: 0 })
 })
 
-test('opening cash and the first day of use: changes are logged, and it cannot move past entries', () => {
+test('first day of use: a change is logged, and it cannot move past entries', () => {
   const s = open(BEFORE)
   const base = { ...readSettings(s.db), businessName: 'Hamza Autos' }
   saveSettings(s.db, { ...base, businessPhone: '1' })
@@ -207,10 +176,9 @@ test('opening cash and the first day of use: changes are logged, and it cannot m
   expect(readSettings(s.db)).toMatchObject({ goLiveDate: BEFORE, businessPhone: '1' })
 
   voidExpense(s.db, { id: expense, reason: 'x' })
-  saveSettings(s.db, { ...base, goLiveDate: D, openingCash: { cash: rs(5), bank: 0, wallet: 0 } })
+  saveSettings(s.db, { ...base, goLiveDate: D })
   expect(audits(s).filter((a) => a.action === 'setting')).toEqual([
-    { action: 'setting', entity: 'go_live_date', details: `${BEFORE} -> ${D}` },
-    { action: 'setting', entity: 'opening_cash_cash', details: `${rs(10000)} -> ${rs(5)}` }
+    { action: 'setting', entity: 'go_live_date', details: `${BEFORE} -> ${D}` }
   ])
 })
 

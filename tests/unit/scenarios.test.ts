@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { createAdjustment } from '../../src/main/services/adjustments'
 import { createExpense } from '../../src/main/services/expenses'
-import { cashBalance, partyBalance, profitAndLoss, statement } from '../../src/main/services/ledger'
+import { partyBalance, profitAndLoss, statement } from '../../src/main/services/ledger'
 import { createItem, createParty } from '../../src/main/services/masters'
 import { createPayment, voidPayment } from '../../src/main/services/payments'
 import { createPurchase } from '../../src/main/services/purchases'
@@ -53,7 +53,8 @@ describe('acceptance scenarios', () => {
     expect(partyBalance(s.db, 'supplier', s.supplier)).toBe(rs(8000))
     createPayment(s.db, { direction: 'out', partyType: 'supplier', partyId: s.supplier, amountPaisa: rs(3000), method: 'cash', businessDate: D })
     expect(partyBalance(s.db, 'supplier', s.supplier)).toBe(rs(5000))
-    expect(cashBalance(s.db, 'cash')).toBe(rs(-7000))
+    // Buying and paying are not losses
+    expect(profitAndLoss(s.db, D, D)).toMatchObject({ grossProfit: 0, netProfit: 0 })
   })
   test('7: discounted bill returns what was actually paid', () => {
     const s = shop(), a = s.item('A', 10, rs(100))
@@ -68,7 +69,8 @@ describe('acceptance scenarios', () => {
     const ok = sell(s, a, 3, 200, { customerId: WALK_IN, received: 600 })
     expect(s.db.prepare('SELECT doc_no FROM sales WHERE id = ?').pluck().get(ok)).toBe('SL-000001')
     giveBack(s, ok, 1)
-    expect(cashBalance(s.db, 'cash')).toBe(rs(400))
+    // Sold 3 at 200 costing 100, one came back: profit on the 2 kept
+    expect(profitAndLoss(s.db, D, D)).toMatchObject({ grossProfit: rs(200) })
     expect(partyBalance(s.db, 'customer', WALK_IN)).toBe(0)
   })
   test('9: net profit subtracts stock loss and expenses', () => {

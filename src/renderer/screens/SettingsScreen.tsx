@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Settings } from '../../shared/ipc'
-import { formatMoney } from '../../shared/money'
 import { Button, Field, RecoveryCode, call, useAction, useToast } from '../ui'
 import { Restore } from './Restore'
 import { SettingsFields, useSettingsForm } from './SettingsFields'
@@ -15,13 +14,9 @@ function Details({ initial, onSaved }: { initial: Settings; onSaved: () => void 
     e.preventDefault()
     void run(async () => {
       const next = form.result()
-      // These rewrite every past cash figure, so they need a second press
-      const changes = [
-        next.goLiveDate !== saved.goLiveDate ? `First day of use: ${saved.goLiveDate} to ${next.goLiveDate}.` : '',
-        ...(['cash', 'bank', 'wallet'] as const).filter((m) => next.openingCash[m] !== saved.openingCash[m])
-          .map((m) => `Opening ${m}: Rs. ${formatMoney(saved.openingCash[m])} to Rs. ${formatMoney(next.openingCash[m])}.`)
-      ].filter(Boolean).join(' ')
-      if (changes && changes !== warning) return setWarning(changes)
+      // Changes which dates are accepted, so it needs a second press
+      const change = next.goLiveDate !== saved.goLiveDate ? `First day of use: ${saved.goLiveDate} to ${next.goLiveDate}.` : ''
+      if (change && change !== warning) return setWarning(change)
       await call('settings.save', next)
       setSaved(next)
       setWarning('')
@@ -32,7 +27,7 @@ function Details({ initial, onSaved }: { initial: Settings; onSaved: () => void 
   return (
     <form onSubmit={save} className="space-y-4">
       <SettingsFields form={form} />
-      {warning && <p role="alert" className="bg-amber-100 p-2">{warning} This changes the cash shown for past days.</p>}
+      {warning && <p role="alert" className="bg-amber-100 p-2">{warning} Entries dated before it will be refused.</p>}
       <Button type="submit" disabled={busy}>{warning ? 'Save anyway' : 'Save settings'}</Button>
     </form>
   )

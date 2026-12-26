@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { createAdjustment, voidAdjustment } from '../../src/main/services/adjustments'
-import { cashBalance, partyBalance, profitAndLoss } from '../../src/main/services/ledger'
+import { partyBalance, profitAndLoss } from '../../src/main/services/ledger'
 import { createPurchase, voidPurchase } from '../../src/main/services/purchases'
 import { createPurchaseReturn, createSaleReturn, voidPurchaseReturn, voidSaleReturn } from '../../src/main/services/returns'
 import { createSale, voidSale } from '../../src/main/services/sales'
@@ -15,6 +15,10 @@ const sell = (s: Shop, itemId: number, qty: number, price: number, received = 0,
   { customerId, businessDate: D, lines: [{ itemId, qty, unitPricePaisa: rs(price) }], receivedPaisa: rs(received) })
 const line = (s: Shop, table: 'sale' | 'purchase', id: number) =>
   s.db.prepare(`SELECT id FROM ${table}_lines WHERE ${table}_id = ?`).pluck().get(id) as number
+
+/** Money received less money paid out, from the payment rows. */
+const netMoney = (s: ReturnType<typeof shop>) => Number(s.db.prepare(
+  `SELECT coalesce(sum(CASE direction WHEN 'in' THEN amount_paisa ELSE -amount_paisa END), 0) FROM payments WHERE status = 'posted'`).pluck().get())
 
 test('mistyped purchase after a sale: no correction is booked, profit keeps the old cost', () => {
   const s = shop(), a = s.item('A')
@@ -79,7 +83,7 @@ test('paid sale: asks, then refunds or keeps as advance', () => {
   const second = sell(s, a, 1, 200, 200)
   voidSale(s.db, { id: second, reason: 'x', payment: 'refund' })
   expect(partyBalance(s.db, 'customer', s.customer)).toBe(rs(-150))
-  expect(cashBalance(s.db, 'cash')).toBe(rs(150))
+  expect(netMoney(s)).toBe(rs(150))
 })
 
 test('walk-in: refund only, and a voided return takes its refund with it', () => {
@@ -87,10 +91,10 @@ test('walk-in: refund only, and a voided return takes its refund with it', () =>
   const sale = sell(s, a, 2, 150, 300, WALK_IN)
   const r = createSaleReturn(s.db, { saleId: sale, businessDate: D, lines: [{ saleLineId: line(s, 'sale', sale), qty: 1 }] })
   voidSaleReturn(s.db, { id: r, reason: 'x' })
-  expect(cashBalance(s.db, 'cash')).toBe(rs(300))
+  expect(netMoney(s)).toBe(rs(300))
   expect(() => voidSale(s.db, { id: sale, reason: 'x', payment: 'keep' })).toThrow(code('WALK_IN_NO_PAYMENT'))
   voidSale(s.db, { id: sale, reason: 'x' })
-  expect(cashBalance(s.db, 'cash')).toBe(0)
+  expect(netMoney(s)).toBe(0)
   expect(verifyData(s.db)).toEqual([])
 })
 

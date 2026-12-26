@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { ExpenseCategory, Method } from '../../../shared/ledger'
 import { businessDate } from '../../../shared/time'
 import { Button, Field, call, useAction, useToast } from '../../ui'
-import { METHOD_NAMES, rupees } from '../ledger/common'
+import { METHOD_NAMES } from '../ledger/common'
 import { INPUT, money } from '../purchases/common'
 
 export function ExpenseForm({ onDone }: { onDone: () => void }) {
@@ -22,13 +22,8 @@ export function ExpenseForm({ onDone }: { onDone: () => void }) {
       if (!f.categoryId) throw new Error('Choose the category.')
       const amountPaisa = money(f.amount, 'Amount')
       if (!amountPaisa) throw new Error('Enter the amount.')
-      const held = (await call('ledger.balances'))[f.method]
-      // A warning only: the money may be there even if the books do not show it yet
-      const doubts = [
-        amountPaisa > held ? `This is more than the ${rupees(held)} shown in ${METHOD_NAMES[f.method].toLowerCase()}.` : '',
-        f.date !== businessDate() ? `The date is ${f.date}, not today.` : ''
-      ].filter(Boolean).join(' ')
-      if (doubts && doubts !== warning) return setWarning(doubts)
+      const doubt = f.date !== businessDate() ? `The date is ${f.date}, not today.` : ''
+      if (doubt && doubt !== warning) return setWarning(doubt)
       await call('expenses.create', { categoryId: f.categoryId, amountPaisa, method: f.method, businessDate: f.date,
         ...(f.note.trim() && { note: f.note.trim() }) })
       toast('Expense saved')

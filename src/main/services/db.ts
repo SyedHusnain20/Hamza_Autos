@@ -15,7 +15,7 @@ export const sum = (db: Database, sql: string, ...args: unknown[]) => Number(db.
 /** Every write goes through here: one transaction, rolled back on any error. */
 export const write = <T>(db: Database, fn: () => T): T => db.transaction(fn).immediate()
 
-const PREFIX = { sale: 'SL', purchase: 'PU', paymentIn: 'RC', paymentOut: 'PV', saleReturn: 'SR', purchaseReturn: 'PR', expense: 'EX', adjustment: 'AD', moneyMove: 'MV' } as const
+const PREFIX = { sale: 'SL', purchase: 'PU', paymentIn: 'RC', paymentOut: 'PV', saleReturn: 'SR', purchaseReturn: 'PR', expense: 'EX', adjustment: 'AD' } as const
 
 /** Call only inside write(), so a failed save does not use up a number. */
 export function nextDocNo(db: Database, kind: keyof typeof PREFIX): string {

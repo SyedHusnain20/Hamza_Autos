@@ -4,7 +4,7 @@ import { formatMoney, parseMoney } from '../../../shared/money'
 import { businessDate } from '../../../shared/time'
 import { Button, Field, call, useAction, useToast } from '../../ui'
 import { ItemForm } from '../items/ItemForm'
-import { INPUT, balanceText, money } from './common'
+import { INPUT, money } from './common'
 import { ItemPicker } from './ItemPicker'
 import { PartyForm } from '../parties/PartyForm'
 
@@ -32,6 +32,7 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
   const [adding, setAdding] = useState<'supplier' | 'item'>()
   const [askCost, setAskCost] = useState(false)
   const [askDate, setAskDate] = useState(false)
+  const [askExtra, setAskExtra] = useState(false)
   const [focus, setFocus] = useState<number>()
   const picker = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -56,13 +57,17 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
       : [...all, { itemId: item.id, label: `${item.name} - ${item.company} - ${item.code}`, stock: item.qty, qty: '', cost: '' }])
     setFocus(item.id)
   }
-  const edit = (itemId: number, part: Partial<Line>) => { setAskCost(false); setAskDate(false); setLines((all) => all.map((l) => (l.itemId === itemId ? { ...l, ...part } : l))) }
+  const edit = (itemId: number, part: Partial<Line>) => { setAskCost(false); setAskDate(false); setAskExtra(false); setLines((all) => all.map((l) => (l.itemId === itemId ? { ...l, ...part } : l))) }
 
   const total = lines.reduce((t, l) => t + lineTotal(l), 0)
   const paidPaisa = parseMoney(paid.trim() || '0') ?? 0
   const supplier = suppliers.find((s) => s.id === supplierId)
+  const previous = supplier?.balancePaisa ?? 0
+  const remaining = previous + total - paidPaisa
+  // How much of the money paid now would be held by the supplier as an advance
+  const extra = Math.max(0, Math.min(paidPaisa, -remaining))
 
-  const save = (zeroCostConfirmed = false, dateConfirmed = false) => run(async () => {
+  const save = (zeroCostConfirmed = false, dateConfirmed = false, extraConfirmed = false) => run(async () => {
     if (!supplierId) throw new Error('Choose the supplier.')
     if (!date) throw new Error('Enter the date.')
     if (!lines.length) throw new Error('Add at least one item.')
@@ -75,6 +80,8 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
     if (!zeroCostConfirmed && input.some((l) => l.unitCostPaisa === 0)) return setAskCost(true)
     setAskCost(false)
     if (!dateConfirmed && date !== businessDate()) return setAskDate(true)
+    setAskDate(false)
+    if (!extraConfirmed && extra > 0) return setAskExtra(true)
     const { id } = await call('purchases.create', {
       supplierId, businessDate: date, supplierInvoiceNo: invoice, note, lines: input, paidPaisa: paidNow, method
     })
@@ -105,13 +112,13 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
         <div className="flex flex-wrap items-end gap-3">
           <label className="block">
             <span className="mb-1 block font-semibold">Supplier</span>
-            <select autoFocus aria-label="Supplier" className={`${INPUT} w-64 py-2`} value={supplierId ?? ''} onChange={(e) => setSupplierId(Number(e.target.value) || undefined)}>
+            <select autoFocus aria-label="Supplier" className={`${INPUT} w-64 py-2`} value={supplierId ?? ''} onChange={(e) => { setSupplierId(Number(e.target.value) || undefined); setAskExtra(false) }}>
               <option value="">Choose…</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
           <Button plain onClick={() => setAdding('supplier')}>New supplier</Button>
-          <Field label="Date" type="date" max={businessDate()} value={date} onChange={(e) => { setDate(e.target.value); setAskDate(false) }} />
+          <Field label="Date" type="date" max={businessDate()} value={date} onChange={(e) => { setDate(e.target.value); setAskDate(false); setAskExtra(false) }} />
           <Field label="Their bill no. (optional)" value={invoice} maxLength={40} onChange={(e) => setInvoice(e.target.value)} />
         </div>
         <div className="flex gap-2">
@@ -138,13 +145,21 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
         </table>
         <p className="text-right text-xl font-semibold" data-testid="total">Total: Rs. {formatMoney(total)}</p>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Paid now (Rs.)" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} />
+          <Field label="Paid now (Rs.)" inputMode="decimal" value={paid} onChange={(e) => { setPaid(e.target.value); setAskExtra(false) }} />
           <select aria-label="Paid by" className={`${INPUT} py-2`} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
             {METHODS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
           <div className="grow"><Field label="Note (optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></div>
         </div>
-        {supplier && <p>Now: {balanceText(supplier.balancePaisa)}. After saving: {balanceText(supplier.balancePaisa + total - paidPaisa)}.</p>}
+        {supplier && (
+          <dl className="ml-auto grid w-72 grid-cols-[1fr_auto] gap-x-4" data-testid="dues">
+            <dt>{previous < 0 ? 'Previous advance' : 'Previous due'}</dt><dd className="text-right">Rs. {formatMoney(Math.abs(previous))}</dd>
+            <dt>This purchase</dt><dd className="text-right">Rs. {formatMoney(total)}</dd>
+            <dt>Paid now</dt><dd className="text-right">Rs. {formatMoney(paidPaisa)}</dd>
+            <dt className="border-t border-rule font-semibold">{remaining < 0 ? 'Advance after saving' : 'Remaining'}</dt>
+            <dd className="border-t border-rule text-right font-semibold">Rs. {formatMoney(Math.abs(remaining))}</dd>
+          </dl>
+        )}
         {askCost && (
           <div role="alert" className="space-y-2 rounded border border-cover bg-amber-100 p-3">
             <p>A line has cost 0. Those pieces will count as free and raise the profit.</p>
@@ -160,6 +175,15 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
             <div className="flex gap-2">
               <Button onClick={() => void save(true, true)}>Save on {date}</Button>
               <Button plain onClick={() => setAskDate(false)}>Go back</Button>
+            </div>
+          </div>
+        )}
+        {askExtra && extra > 0 && (
+          <div role="alert" className="space-y-2 rounded border border-cover bg-amber-100 p-3">
+            <p>You are paying more than is due. Rs. {formatMoney(extra)} will stay with the supplier as an advance.</p>
+            <div className="flex gap-2">
+              <Button disabled={busy} onClick={() => void save(true, true, true)}>Save anyway</Button>
+              <Button plain onClick={() => setAskExtra(false)}>Go back</Button>
             </div>
           </div>
         )}

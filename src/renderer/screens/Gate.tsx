@@ -17,7 +17,7 @@ function match(password: string, again: string) {
 }
 
 export function Setup({ onDone }: { onDone: () => void }) {
-  const form = useSettingsForm({ ...DEFAULTS, goLiveDate: businessDate(), openingCash: { cash: 0, bank: 0, wallet: 0 }, backupFolder: '', backupFolder2: '' })
+  const form = useSettingsForm({ ...DEFAULTS, goLiveDate: businessDate(), backupFolder: '', backupFolder2: '' })
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
   const [code, setCode] = useState<string>()

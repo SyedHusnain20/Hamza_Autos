@@ -13,12 +13,11 @@ import { write } from './services/db'
 import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem } from './services/items'
 import { archiveMaster, createItem, createMaster, createParty, listMasters, renameMaster } from './services/masters'
 import { profitAndLoss, statement } from './services/ledger'
-import { balances, closeDay, getDashboard, getDay } from './services/daybook'
+import { getDashboard, getDay } from './services/daybook'
 import { archiveCategory, createCategory, createExpense, listCategories, listExpenses, renameCategory, voidExpense } from './services/expenses'
 import { createPurchase, getPurchase, listPurchases, voidPurchase } from './services/purchases'
 import { createAdjustment, listAdjustments, voidAdjustment } from './services/adjustments'
 import { createPurchaseReturn, createSaleReturn, previewSaleReturn, voidPurchaseReturn, voidSaleReturn } from './services/returns'
-import { createMove, listMoves, voidMove } from './services/moves'
 import { billHtml } from './services/bill'
 import { createPayment, listPayments, voidPayment } from './services/payments'
 import { statementHtml } from './services/statement'
@@ -177,9 +176,6 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'saleReturns.void': (p) => { voidSaleReturn(db, p); return null },
     'purchaseReturns.create': (p) => ({ id: createPurchaseReturn(db, p) }),
     'purchaseReturns.void': (p) => { voidPurchaseReturn(db, p); return null },
-    'moves.list': () => listMoves(db),
-    'moves.create': (p) => ({ id: createMove(db, p) }),
-    'moves.void': (p) => { voidMove(db, p); return null },
     'bills.print': async ({ id }) => { await printer.print(bill(id)); return null },
     'bills.pdf': ({ id }) => printer.pdf(bill(id), `${getSale(db, id).docNo}.pdf`),
     'bills.png': async ({ id }) => { await printer.png(bill(id)); return null },
@@ -191,9 +187,7 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'expenses.create': (p) => ({ id: createExpense(db, p) }),
     'expenses.void': (p) => { voidExpense(db, p); return null },
     'ledger.day': ({ date }) => getDay(db, date),
-    'ledger.closeDay': (p) => { closeDay(db, p); return null },
     'ledger.profitAndLoss': ({ from, to }) => profitAndLoss(db, from, to),
-    'ledger.balances': () => balances(db),
     'dashboard.get': () => getDashboard(db)
   }
 

@@ -1,16 +1,15 @@
 import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
-import type { Dashboard, Day, ExpenseCategory, ExpenseRow, Method, MoveRow, ProfitAndLoss } from './ledger'
+import type { Dashboard, Day, ExpenseCategory, ExpenseRow, ProfitAndLoss } from './ledger'
 import type { AdjustmentRow, ItemDetail, ItemMovement, ItemRow, Master } from './items'
 import type { PartyDetail, PartyRow, PaymentRow } from './parties'
 import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
 import type { SaleDetail, SaleRow } from './sales'
-import { adjustmentInput, closeDayInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput, saleReturnInput, purchaseReturnInput, moneyMoveInput, adjustmentReason } from './schemas/documents'
+import { adjustmentInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput, saleReturnInput, purchaseReturnInput, adjustmentReason } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
-const money = z.int().min(0).max(100_000_000_000)
 const id = z.int().positive()
 const masterName = z.string().trim().min(1, 'Enter a name').max(60)
 
@@ -20,7 +19,6 @@ export const settingsInput = z.strictObject({
   businessPhone: z.string().trim().max(30),
   billFooter: z.string().trim().max(150),
   goLiveDate: z.iso.date(),
-  openingCash: z.strictObject({ cash: money, bank: money, wallet: money }),
   backupFolder: folder.min(1, 'Choose a backup folder'),
   backupFolder2: folder
 })
@@ -93,9 +91,6 @@ export const inputs = {
   'saleReturns.void': voidInput,
   'purchaseReturns.create': purchaseReturnInput,
   'purchaseReturns.void': voidInput,
-  'moves.list': z.undefined(),
-  'moves.create': moneyMoveInput,
-  'moves.void': voidInput,
   'bills.print': z.strictObject({ id }),
   'bills.pdf': z.strictObject({ id }),
   'bills.png': z.strictObject({ id }),
@@ -107,9 +102,7 @@ export const inputs = {
   'expenses.create': expenseInput,
   'expenses.void': voidInput,
   'ledger.day': z.strictObject({ date: z.iso.date() }),
-  'ledger.closeDay': closeDayInput,
   'ledger.profitAndLoss': z.strictObject({ from: z.iso.date(), to: z.iso.date() }).refine(ordered, 'The start date is after the end date'),
-  'ledger.balances': z.undefined(),
   'dashboard.get': z.undefined()
 } satisfies Record<Channel, z.ZodType>
 
@@ -177,9 +170,6 @@ export interface Outputs {
   'saleReturns.void': null
   'purchaseReturns.create': { id: number }
   'purchaseReturns.void': null
-  'moves.list': MoveRow[]
-  'moves.create': { id: number }
-  'moves.void': null
   'bills.print': null
   'bills.pdf': string | null
   'bills.png': null
@@ -191,9 +181,7 @@ export interface Outputs {
   'expenses.create': { id: number }
   'expenses.void': null
   'ledger.day': Day
-  'ledger.closeDay': null
   'ledger.profitAndLoss': ProfitAndLoss
-  'ledger.balances': Record<Method, number>
   'dashboard.get': Dashboard
 }
 

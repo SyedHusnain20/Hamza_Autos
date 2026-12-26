@@ -18,8 +18,6 @@ export function createPurchase(db: Database, input: z.input<typeof purchaseInput
     if (one<{ a: number }>(db, 'SELECT archived a FROM suppliers WHERE id = ?', p.supplierId).a)
       throw new DomainError('ARCHIVED', 'This supplier is archived')
     const total = p.lines.reduce((t, l) => safe(t + safe(l.qty * l.unitCostPaisa)), 0)
-    // Paying off older dues is a separate payment (Phase 8)
-    if (p.paidPaisa > total) throw new DomainError('PAID_TOO_MUCH')
     const id = run(db, `INSERT INTO purchases (doc_no, supplier_id, business_date, supplier_invoice_no, total_paisa, note, created_at)
       VALUES (?,?,?,?,?,?,?)`, nextDocNo(db, 'purchase'), p.supplierId, p.businessDate, p.supplierInvoiceNo ?? null, total, p.note ?? null, Date.now())
     for (const l of p.lines) {
@@ -36,19 +34,23 @@ export function createPurchase(db: Database, input: z.input<typeof purchaseInput
   })
 }
 
-/** Same rules as a sale void: returns first, then refund or keep the money paid. */
+/**
+ * Same rules as a sale void: returns first, then refund or keep the money paid.
+ * Money paid above the purchase went against older dues (or became an advance), so it is never refunded.
+ */
 export function voidPurchase(db: Database, input: z.input<typeof documentVoidInput>): void {
   const p = documentVoidInput.parse(input)
   write(db, () => {
     assertPosted(db, 'purchases', p.id)
     if (sum(db, `SELECT count(*) FROM purchase_returns WHERE purchase_id = ? AND status = 'posted'`, p.id))
       throw new DomainError('PURCHASE_HAS_RETURNS')
-    const supplier = one<{ s: number }>(db, 'SELECT supplier_id s FROM purchases WHERE id = ?', p.id).s
+    const { supplier, total } = one<{ supplier: number; total: number }>(db,
+      'SELECT supplier_id supplier, total_paisa total FROM purchases WHERE id = ?', p.id)
     const held = netPaid(db, 'purchase_id', p.id)
-    if (held > 0) {
+    if (held > 0 && total > 0) {
       if (p.payment === undefined) throw new DomainError('PURCHASE_HAS_PAYMENT', 'Choose a refund or keep the money as advance')
       if (p.payment === 'refund') insertPayment(db, { direction: 'in', partyType: 'supplier', partyId: supplier,
-        amountPaisa: held, method: p.refundMethod, businessDate: p.businessDate ?? businessDate(), purchaseId: p.id })
+        amountPaisa: Math.min(held, total), method: p.refundMethod, businessDate: p.businessDate ?? businessDate(), purchaseId: p.id })
     }
     for (const l of all<{ item_id: number; qty: number; line_total_paisa: number }>(db,
       'SELECT item_id, qty, line_total_paisa FROM purchase_lines WHERE purchase_id = ?', p.id))

@@ -8,23 +8,26 @@ export function DashboardScreen() {
   const toast = useToast()
   useEffect(() => { call('dashboard.get').then(setData, (e: Error) => toast(e.message, true)) }, [])
   if (!data) return null
+  // name, amount, screen it opens, note, width out of six
   const tiles = [
-    ['Sales today', rupees(data.sales), `${data.salesCount} ${data.salesCount === 1 ? 'bill' : 'bills'}`],
-    ['Gross profit today', rupees(data.grossProfit), 'Sales less the cost of the pieces sold'],
-    ['Net profit today', rupees(data.netProfit), 'Also less stock loss and expenses'],
-    ['Cash in hand', rupees(data.cashInHand), 'Cash only, not bank or wallet'],
-    ['Customers owe us', rupees(data.receivable), 'Advances not taken off'],
-    ['We owe suppliers', rupees(data.payable), 'Advances not taken off']
+    ['Profit today', data.grossProfit, 'ledger', 'Sales less the cost of the pieces sold', 'col-span-6'],
+    ['Sales today', data.sales, 'sales', 'Counter and khata sales', 'col-span-2'],
+    ['Expenses today', data.expenses, 'expenses', 'Taken off only in the next figure', 'col-span-2'],
+    ['Profit after expenses', data.netProfit, 'ledger', 'Less expenses and stock loss', 'col-span-2'],
+    ['Customers owe us', data.receivable, 'customers', 'Advances not taken off', 'col-span-3'],
+    ['We owe suppliers', data.payable, 'suppliers', 'Advances not taken off', 'col-span-3']
   ] as const
   return (
     <div className="space-y-4">
       <p>{data.date}</p>
-      <ul className="grid max-w-4xl grid-cols-3 gap-4">
-        {tiles.map(([name, value, hint]) => (
-          <li key={name} className="rounded border border-rule bg-white p-4" data-testid={name}>
-            <p className="font-semibold">{name}</p>
-            <p className="my-1 text-2xl font-semibold">{value}</p>
-            <p className="text-sm">{hint}</p>
+      <ul className="grid max-w-4xl grid-cols-6 gap-4">
+        {tiles.map(([name, value, screen, note, width], i) => (
+          <li key={name} className={width} data-testid={name}>
+            <a href={`#${screen}`} className="block h-full rounded border border-rule bg-white p-4 hover:border-cover">
+              <p className="font-semibold">{name}</p>
+              <p className={`my-1 font-semibold ${i === 0 ? 'text-5xl' : 'text-2xl'} ${value < 0 ? 'text-cover' : ''}`}>{rupees(value)}</p>
+              <p className="text-sm">{note}</p>
+            </a>
           </li>
         ))}
       </ul>

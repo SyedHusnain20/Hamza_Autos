@@ -12,7 +12,7 @@ function setup() {
   const data = dir(), usb = dir()
   const file = join(data, 'khata.db')
   const settings = { businessName: 'Hamza Autos', businessAddress: '', businessPhone: '', billFooter: '', goLiveDate: '2026-12-24',
-    openingCash: { cash: 100, bank: 0, wallet: 0 }, backupFolder: usb, backupFolder2: '' }
+    backupFolder: usb, backupFolder2: '' }
   return { data, usb, file, settings, api: createAppApi(file, dialogs) }
 }
 const ok = { ok: true }

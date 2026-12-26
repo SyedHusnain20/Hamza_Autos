@@ -32,9 +32,9 @@ export function ProfitView() {
         <table className="w-full max-w-md">
           <tbody>
             {([
-              ['Sales', p.sales], ['Less sale returns', -p.saleReturns], ['Net sales', p.netSales, true],
-              ['Less cost of pieces sold', -p.cogs], ['Gross profit', p.grossProfit, true],
-              ['Less stock loss', -p.stockLoss], ['Less expenses', -p.expenses], ['Net profit', p.netProfit, true]
+              ['Sales', p.sales], ['Sale returns', -p.saleReturns], ['Cost of pieces sold', -p.cogs],
+              ['Profit on sales', p.grossProfit, true], ['Expenses', -p.expenses], ['Stock loss', -p.stockLoss],
+              ['Profit after expenses', p.netProfit, true]
             ] as const).map(([name, value, strong]) => (
               <tr key={name} className={`border-b border-rule ${strong ? 'font-semibold' : ''}`} data-testid={`pl ${name}`}>
                 <td className="py-1.5">{name}</td><td className="text-right">{formatMoney(value || 0)}</td>

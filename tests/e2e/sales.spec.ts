@@ -26,7 +26,7 @@ test('out of stock, fix stock, sale on credit, picture, PDF, khata, void', async
     })
   })
 
-  await page.getByRole('link', { name: 'Sales' }).click()
+  await page.getByRole('link', { name: 'Sales', exact: true }).click()
   await page.getByRole('button', { name: 'New sale' }).click()
   await page.getByRole('button', { name: 'New customer' }).click()
   await page.getByLabel('Customer name').fill('Ali')
@@ -71,11 +71,11 @@ test('out of stock, fix stock, sale on credit, picture, PDF, khata, void', async
   await expect(page.getByText(`Saved ${pdf}`)).toBeVisible()
   expect(readFileSync(pdf).subarray(0, 4).toString()).toBe('%PDF')
 
-  await page.getByRole('link', { name: 'Customers' }).click()
+  await page.getByRole('link', { name: 'Customers', exact: true }).click()
   await page.getByRole('button', { name: /Ali/ }).click()
   await expect(page.getByTestId('balance')).toHaveText('Owes us Rs. 6,500')
 
-  await page.getByRole('link', { name: 'Payments' }).click()
+  await page.getByRole('link', { name: 'Payments', exact: true }).click()
   await page.getByRole('button', { name: 'New payment' }).click()
   await page.getByLabel('Customer', { exact: false }).last().selectOption({ label: 'Ali' })
   await page.getByLabel('Amount (Rs.)').fill('1000')
@@ -85,7 +85,7 @@ test('out of stock, fix stock, sale on credit, picture, PDF, khata, void', async
   await page.screenshot({ path: 'test-results/payments.png' })
   await page.getByRole('button', { name: 'Void this payment' }).click()
   await expect(page.getByText('Payment voided')).toBeVisible()
-  await page.getByRole('link', { name: 'Customers' }).click()
+  await page.getByRole('link', { name: 'Customers', exact: true }).click()
   await page.getByRole('button', { name: /Ali/ }).click()
   await expect(page.getByTestId('balance')).toHaveText('Owes us Rs. 6,500')
   const statementPdf = join(dir(), 'statement.pdf')
@@ -93,7 +93,7 @@ test('out of stock, fix stock, sale on credit, picture, PDF, khata, void', async
   await page.getByRole('button', { name: 'Save PDF' }).click()
   await expect(page.getByText(`Saved ${statementPdf}`)).toBeVisible()
 
-  await page.getByRole('link', { name: 'Sales' }).click()
+  await page.getByRole('link', { name: 'Sales', exact: true }).click()
   await page.getByRole('button', { name: 'SL-000001' }).click()
   await page.getByRole('button', { name: 'Void', exact: true }).click()
   await page.getByLabel('Reason').fill('wrong entry')

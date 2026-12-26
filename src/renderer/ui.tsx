@@ -18,7 +18,6 @@ const FRIENDLY: Record<string, string> = {
   NAME_DUPLICATE: 'That name already exists. Check the archived ones too.',
   ITEM_HAS_STOCK: 'This item still has stock, so it cannot be archived.',
   ITEM_IN_USE: 'This item has stock history, so it cannot be deleted. Archive it when its stock is zero.',
-  PAID_TOO_MUCH: 'The amount paid is more than the purchase total.',
   WALK_IN_MUST_PAY: 'A walk-in customer must pay the full bill.',
   WALK_IN_FIXED: 'The Walk-in Customer is built in and cannot be changed.',
   SALE_HAS_RETURNS: 'This sale has returns. Void the returns first.',
