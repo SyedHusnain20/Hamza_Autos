@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
 import type { Dashboard, Day, ExpenseCategory, ProfitAndLoss } from './ledger'
-import type { BillDetail, BillPreview, BillRow, Unbilled } from './khata'
+import type { BillDetail, BillPreview, BillRow, EarlierRecord, Unbilled } from './khata'
 import type { AdjustmentRow, ItemDetail, ItemMovement, ItemRow, Master } from './items'
 import type { PartyDetail, PartyPayment, PartyRow } from './parties'
 import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
@@ -52,32 +52,28 @@ export const inputs = {
   'masters.list': z.strictObject({ kind: masterKind }),
   'masters.create': z.strictObject({ kind: masterKind, name: masterName }),
   'masters.rename': z.strictObject({ kind: masterKind, id, name: masterName }),
-  'masters.archive': z.strictObject({ kind: masterKind, id, archived: z.boolean() }),
   'items.list': z.strictObject({
     text: z.string().max(100), warehouseIds: z.array(id).max(500), nameId: id.optional(), companyId: id.optional(),
-    stock: z.enum(['all', 'zero', 'low', 'missingCost']), archived: z.boolean()
+    stock: z.enum(['all', 'zero', 'low', 'missingCost'])
   }),
   'items.get': z.strictObject({ id }),
   'items.create': itemInput,
   'items.update': itemUpdate,
-  'items.archive': z.strictObject({ id, archived: z.boolean() }),
   'items.delete': z.strictObject({ id }),
   'items.movements': z.strictObject({ id }),
-  'suppliers.list': z.strictObject({ archived: z.boolean() }),
+  'suppliers.list': z.undefined(),
   'suppliers.get': z.strictObject({ id }),
   'suppliers.create': partyInput,
   'suppliers.update': partyUpdate,
-  'suppliers.archive': z.strictObject({ id, archived: z.boolean() }),
   'suppliers.statement': statementRange,
   'purchases.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), supplierId: id.optional(), text: z.string().max(100) }),
   'purchases.get': z.strictObject({ id }),
   'purchases.create': purchaseInput,
   'purchases.void': documentVoidInput,
-  'customers.list': z.strictObject({ archived: z.boolean() }),
+  'customers.list': z.undefined(),
   'customers.get': z.strictObject({ id }),
   'customers.create': partyInput,
   'customers.update': partyUpdate,
-  'customers.archive': z.strictObject({ id, archived: z.boolean() }),
   'customers.statement': statementRange,
   'sales.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), customerId: id.optional(), text: z.string().max(100) }),
   'sales.get': z.strictObject({ id }),
@@ -96,6 +92,7 @@ export const inputs = {
   'bills.pdf': z.strictObject({ id }),
   'bills.png': z.strictObject({ id }),
   'khata.unbilled': partyRef,
+  'khata.earlier': partyRef,
   'khata.add': entryInput,
   'khata.edit': entryUpdate,
   'khata.delete': entryRef,
@@ -143,19 +140,16 @@ export interface Outputs {
   'masters.list': Master[]
   'masters.create': { id: number }
   'masters.rename': null
-  'masters.archive': null
   'items.list': ItemRow[]
   'items.get': ItemDetail
   'items.create': { id: number }
   'items.update': null
-  'items.archive': null
   'items.delete': null
   'items.movements': ItemMovement[]
   'suppliers.list': PartyRow[]
   'suppliers.get': PartyDetail
   'suppliers.create': { id: number }
   'suppliers.update': null
-  'suppliers.archive': null
   'suppliers.statement': Statement
   'purchases.list': PurchaseRow[]
   'purchases.get': PurchaseDetail
@@ -165,7 +159,6 @@ export interface Outputs {
   'customers.get': PartyDetail
   'customers.create': { id: number }
   'customers.update': null
-  'customers.archive': null
   'customers.statement': Statement
   'sales.list': SaleRow[]
   'sales.get': SaleDetail
@@ -184,6 +177,7 @@ export interface Outputs {
   'bills.pdf': string | null
   'bills.png': null
   'khata.unbilled': Unbilled
+  'khata.earlier': EarlierRecord[]
   'khata.add': { id: number }
   'khata.edit': { id: number }
   'khata.delete': null

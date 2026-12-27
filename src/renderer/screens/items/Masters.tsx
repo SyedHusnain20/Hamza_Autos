@@ -43,12 +43,9 @@ export function Masters({ kind, label }: { kind: MasterKind; label: string }) {
               </form>
             ) : (
               <>
-                <span className={`grow ${m.archived ? 'line-through opacity-60' : ''}`}>{m.name}</span>
+                <span className="grow">{m.name}</span>
                 <span className="text-sm">{m.items} {m.items === 1 ? 'item' : 'items'}</span>
                 <Button plain onClick={() => setEdit({ id: m.id, name: m.name })}>Rename</Button>
-                <Button plain onClick={() => void change(() => call('masters.archive', { kind, id: m.id, archived: !m.archived }), m.archived ? 'Restored' : 'Archived')}>
-                  {m.archived ? 'Restore' : 'Archive'}
-                </Button>
               </>
             )}
           </li>

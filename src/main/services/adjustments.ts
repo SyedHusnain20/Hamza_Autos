@@ -15,8 +15,6 @@ export function createAdjustment(db: Database, input: z.input<typeof adjustmentI
   return write(db, () => {
     assertEntryDate(db, p.businessDate)
     const s = stockOf(db, p.itemId)
-    if (one<{ a: number }>(db, 'SELECT archived a FROM items WHERE id = ?', p.itemId).a)
-      throw new DomainError('ARCHIVED', `${s.label} is archived. Restore it first.`)
     let value: number
     if (p.reason === 'opening_mistake') {
       value = openingFix(db, p.itemId, p.qtyDelta, s, p.unitCostPaisa)
@@ -59,7 +57,6 @@ export function voidAdjustment(db: Database, input: z.input<typeof voidInput>): 
       'SELECT item_id item, qty_delta qty, value_delta_paisa value FROM stock_adjustments WHERE id = ?', id)
     if (x.qty > 0) takeOut(db, x.item, x.qty, x.value, 'adjustment_void', 'stock_adjustments', id)
     else move(db, x.item, -x.qty, -x.value, 'adjustment_void', 'stock_adjustments', id)
-    if (x.qty < 0) run(db, 'UPDATE items SET archived = 0 WHERE id = ?', x.item)
     markVoided(db, 'stock_adjustments', id, reason)
   })
 }

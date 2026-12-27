@@ -87,7 +87,7 @@ export function ReturnForm(props: Props) {
       )}
       {type === 'purchase' && (
         <p data-testid="return-summary">Value: {rupees(picked.reduce((t, l) => t + l.count * l.unitPaisa, 0))}. It comes off what we owe the supplier.
-          If they give money back, enter it in Payments as “Refund from supplier”.</p>
+          If they give money back for an advance, record it on their profile as “Advance received back”.</p>
       )}
       {type === 'sale' && preview && (
         <p data-testid="return-summary" className="font-semibold">

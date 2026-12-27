@@ -19,7 +19,7 @@ export function ItemPicker({ inputRef, onPick, selling }: {
     const mine = ++request.current
     setFound([])
     if (!text.trim()) return
-    call('items.list', { text, warehouseIds: [], stock: 'all', archived: false })
+    call('items.list', { text, warehouseIds: [], stock: 'all' })
       .then((rows) => { if (mine === request.current) { setFound(rows.slice(0, 10)); setAt(0) } }, (e: Error) => toast(e.message, true))
   }, [text])
 

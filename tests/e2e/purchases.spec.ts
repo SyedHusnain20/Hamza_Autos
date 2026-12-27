@@ -51,7 +51,7 @@ test('purchase with quick-added supplier and item, khata, then void', async () =
 
   await page.getByRole('link', { name: 'Suppliers', exact: true }).click()
   await page.getByRole('button', { name: /Karachi Traders/ }).click()
-  await expect(page.getByTestId('balance')).toHaveText('We owe Rs. 8,000')
+  await expect(page.getByTestId('balance')).toHaveText(/You owe\s*Rs\. 8,000$/)
 
   await page.getByRole('link', { name: 'Purchases', exact: true }).click()
   await page.getByRole('button', { name: 'PU-000001' }).click()

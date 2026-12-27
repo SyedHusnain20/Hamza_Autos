@@ -43,8 +43,8 @@ const AFFECTS: Record<MasterKind, string> = {
 }
 
 export const listMasters = (db: Database, kind: MasterKind) =>
-  all<{ id: number; name: string; archived: number; items: number }>(db,
-    `SELECT m.id, m.name, m.archived, (${USED_BY[kind]}) items FROM ${kind} m ORDER BY m.name COLLATE NOCASE`)
+  all<{ id: number; name: string; items: number }>(db,
+    `SELECT m.id, m.name, (${USED_BY[kind]}) items FROM ${kind} m ORDER BY m.name COLLATE NOCASE`)
 
 export function createMaster(db: Database, kind: MasterKind, name: string): number {
   return unique('NAME_DUPLICATE', () =>
@@ -57,12 +57,6 @@ export function renameMaster(db: Database, kind: MasterKind, id: number, name: s
     run(db, `UPDATE ${kind} SET name = ? WHERE id = ?`, cleanName(name), id)
     refreshSearch(db, AFFECTS[kind], id)
   }))
-}
-
-/** Archiving only hides the entry from pickers. Items that use it keep it. */
-export function archiveMaster(db: Database, kind: MasterKind, id: number, archived: boolean): void {
-  one(db, `SELECT id FROM ${kind} WHERE id = ?`, id)
-  run(db, `UPDATE ${kind} SET archived = ? WHERE id = ?`, archived ? 1 : 0, id)
 }
 
 export function createParty(db: Database, table: 'customers' | 'suppliers', input: z.input<typeof partyInput>): number {

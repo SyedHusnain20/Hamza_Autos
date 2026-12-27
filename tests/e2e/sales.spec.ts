@@ -73,7 +73,7 @@ test('out of stock, fix stock, sale on credit, picture, PDF, khata, void', async
 
   await page.getByRole('link', { name: 'Customers', exact: true }).click()
   await page.getByRole('button', { name: /Ali/ }).click()
-  await expect(page.getByTestId('balance')).toHaveText('Owes us Rs. 6,500')
+  await expect(page.getByTestId('balance')).toHaveText(/Owes you\s*Rs\. 6,500$/)
 
   // Payments are made on the profile; there is no Payments page
   await expect(page.getByRole('link', { name: 'Payments', exact: true })).toHaveCount(0)
@@ -85,37 +85,40 @@ test('out of stock, fix stock, sale on credit, picture, PDF, khata, void', async
   await expect(panel.getByRole('combobox', { name: 'Type' }).locator('option')).toHaveCount(1)
   await panel.getByLabel('Amount (Rs.)').fill('1000')
   await panel.getByRole('button', { name: 'Record payment' }).click()
-  await expect(balance).toHaveText('Owes us Rs. 5,500')
+  await expect(balance).toHaveText(/Owes you\s*Rs\. 5,500$/)
 
   // Deleting money taken on a bill warns first
   await history.getByRole('button', { name: 'Delete RC-000001' }).click()
   await expect(history).toContainText('received on bill SL-000001')
   await history.getByRole('button', { name: 'Keep it' }).click()
-  await history.getByRole('button', { name: 'Delete RC-000002' }).click()
-  await page.getByLabel('Reason').fill('test')
-  await history.getByRole('button', { name: 'Delete this payment' }).click()
-  await expect(page.getByText('Payment deleted')).toBeVisible()
-  await expect(balance).toHaveText('Owes us Rs. 6,500')
+  // Money entered here waits for a bill: it is deleted from the unbilled list, after a plain yes
   await expect(history.getByRole('button', { name: 'Delete RC-000002' })).toHaveCount(0)
+  await expect(history).toContainText('Unbilled')
+  const waiting = page.getByRole('region', { name: 'Payments (unbilled)' })
+  await waiting.getByRole('button', { name: 'Delete RC-000002' }).click()
+  await waiting.getByRole('button', { name: 'Yes, delete' }).click()
+  await expect(page.getByText('Payment deleted')).toBeVisible()
+  await expect(balance).toHaveText(/Owes you\s*Rs\. 6,500$/)
 
   // Above the due: one warning, then it becomes an advance that can be given back
   await panel.getByLabel('Amount (Rs.)').fill('7000')
   await panel.getByRole('button', { name: 'Record payment' }).click()
   await expect(panel.getByRole('alert')).toContainText('Rs. 500 is more than is due')
-  await expect(balance).toHaveText('Owes us Rs. 6,500')
+  await expect(balance).toHaveText(/Owes you\s*Rs\. 6,500$/)
   await panel.getByRole('button', { name: 'Save anyway' }).click()
-  await expect(balance).toHaveText('Advance from customer Rs. 500')
+  await expect(balance).toHaveText(/Advance\s*Rs\. 500$/)
   await panel.getByRole('combobox', { name: 'Type' }).selectOption({ label: 'Give advance back' })
   await panel.getByLabel('Amount (Rs.)').fill('600')
   await panel.getByRole('button', { name: 'Record payment' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'more than the advance' })).toBeVisible()
   await panel.getByLabel('Amount (Rs.)').fill('500')
   await panel.getByRole('button', { name: 'Record payment' }).click()
-  await expect(balance).toHaveText('Nothing due')
+  await expect(balance).toContainText('Settled up')
   await expect(history).toContainText('Advance given back')
   await expect(panel.getByRole('combobox', { name: 'Type' }).locator('option')).toHaveCount(1)
   await page.screenshot({ path: 'test-results/payments.png', fullPage: true })
 
+  await page.getByRole('button', { name: 'Statement', exact: true }).click()
   const statementPdf = join(dir(), 'statement.pdf')
   await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }) }, statementPdf)
   await page.getByRole('button', { name: 'Save PDF' }).click()

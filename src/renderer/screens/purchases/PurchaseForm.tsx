@@ -39,7 +39,7 @@ export function PurchaseForm({ start, onSaved, onCancel }: {
   const toast = useToast()
   const { busy, run } = useAction()
 
-  const loadSuppliers = async () => setSuppliers(await call('suppliers.list', { archived: false }))
+  const loadSuppliers = async () => setSuppliers(await call('suppliers.list'))
   useEffect(() => {
     loadSuppliers().catch((e: Error) => toast(e.message, true))
     if (start) add(start)

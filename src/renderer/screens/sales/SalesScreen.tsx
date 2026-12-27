@@ -17,8 +17,7 @@ export function SalesScreen() {
   const fail = (e: Error) => toast(e.message, true)
 
   useEffect(() => {
-    Promise.all([call('customers.list', { archived: false }), call('customers.list', { archived: true })])
-      .then(([a, b]) => setCustomers([...a, ...b]), fail)
+    call('customers.list').then(setCustomers, fail)
   }, [open])
   useEffect(() => {
     const mine = ++request.current

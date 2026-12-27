@@ -8,22 +8,24 @@ declare global { interface Window { api: Api } }
 export async function call<C extends Channel>(channel: C, input?: z.input<(typeof inputs)[C]>): Promise<Outputs[C]> {
   const reply = await window.api.call(channel, input)
   if (reply.ok) return reply.data
-  throw new Error(FRIENDLY[reply.code] ?? reply.message)
+  throw new CallError(reply.code, FRIENDLY[reply.code] ?? reply.message)
+}
+/** Keeps the code, for the screens that ask "add it anyway?". */
+export class CallError extends Error {
+  constructor(readonly code: string, message: string) { super(message) }
 }
 
 const FRIENDLY: Record<string, string> = {
   WRONG_PASSWORD: 'That password is not correct.',
   WRONG_RECOVERY_CODE: 'That recovery code is not correct.',
-  ITEM_DUPLICATE: 'An item with this name, company and code already exists. Check the archived items too.',
-  NAME_DUPLICATE: 'That name already exists. Check the archived ones too.',
-  ITEM_HAS_STOCK: 'This item still has stock, so it cannot be archived.',
-  ITEM_IN_USE: 'This item has stock history, so it cannot be deleted. Archive it when its stock is zero.',
+  ITEM_DUPLICATE: 'An item with this name, company and code already exists.',
+  NAME_DUPLICATE: 'That name already exists.',
+  ITEM_IN_USE: 'This item has stock history, so it cannot be deleted.',
   WALK_IN_MUST_PAY: 'A walk-in customer must pay the full bill.',
   WALK_IN_FIXED: 'The Walk-in Customer is built in and cannot be changed.',
   SALE_HAS_RETURNS: 'This sale has returns. Void the returns first.',
   DISCOUNT_TOO_LARGE: 'The discount is more than the bill.',
   UNIT_COST_REQUIRED: 'Enter the cost per piece.',
-  PARTY_HAS_BALANCE: 'There is still a balance on this khata, so it cannot be archived.',
   PURCHASE_HAS_RETURNS: 'This purchase has returns. Void the returns first.',
   RETURN_TOO_MANY: 'You cannot return more pieces than are left on the bill.',
   ALREADY_VOIDED: 'This entry is already voided.',

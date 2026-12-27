@@ -46,7 +46,7 @@ function VoidPanel({ purchase, onDone, onCancel }: { purchase: PurchaseDetail; o
   )
 }
 
-export function PurchaseView({ id, onBack }: { id: number; onBack: () => void }) {
+export function PurchaseView({ id, onBack, backLabel = 'Back to purchases' }: { id: number; onBack: () => void; backLabel?: string }) {
   const [p, setPurchase] = useState<PurchaseDetail>()
   const [voiding, setVoiding] = useState(false)
   const [returning, setReturning] = useState(false)
@@ -67,7 +67,7 @@ export function PurchaseView({ id, onBack }: { id: number; onBack: () => void })
         </div>
         {canReturn && !returning && <Button plain onClick={() => { setReturning(true); setVoiding(false) }}>Return items</Button>}
         {!p.voided && !voiding && !hasReturns && <Button plain onClick={() => { setVoiding(true); setReturning(false) }}>Void</Button>}
-        <Button plain onClick={onBack}>Back to purchases</Button>
+        <Button plain onClick={onBack}>{backLabel}</Button>
       </div>
       {voiding && <VoidPanel purchase={p} onCancel={() => setVoiding(false)} onDone={() => { setVoiding(false); void load() }} />}
       {!p.voided && hasReturns && <p>To void this purchase, void its returns first.</p>}

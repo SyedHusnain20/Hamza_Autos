@@ -31,8 +31,7 @@ export function createSale(db: Database, input: z.input<typeof saleInput>, keepC
   const p = saleInput.parse(input)
   return write(db, () => {
     assertEntryDate(db, p.businessDate)
-    const customer = one<{ w: number; a: number }>(db, 'SELECT is_walk_in w, archived a FROM customers WHERE id = ?', p.customerId)
-    if (customer.a) throw new DomainError('ARCHIVED', 'This customer is archived')
+    const customer = one<{ w: number }>(db, 'SELECT is_walk_in w FROM customers WHERE id = ?', p.customerId)
     const subtotal = p.lines.reduce((t, l) => safe(t + safe(l.qty * l.unitPricePaisa)), 0)
     if (p.discountPaisa > subtotal) throw new DomainError('DISCOUNT_TOO_LARGE')
     const total = subtotal - p.discountPaisa
@@ -50,8 +49,6 @@ export function createSale(db: Database, input: z.input<typeof saleInput>, keepC
       const { label, onHand, cost: average } = costs[i]!
       if (average === null) throw new DomainError('OUT_OF_STOCK', `Only ${onHand} of ${label} in stock`)
       const cost = keepCosts?.[i] ?? average
-      if (one<{ a: number }>(db, 'SELECT archived a FROM items WHERE id = ?', l.itemId).a)
-        throw new DomainError('ARCHIVED', `${label} is archived`)
       run(db, `INSERT INTO sale_lines (sale_id, item_id, label_snapshot, qty, unit_price_paisa, line_total_paisa, cogs_paisa)
         VALUES (?,?,?,?,?,?,?)`, id, l.itemId, label, l.qty, l.unitPricePaisa, l.qty * l.unitPricePaisa, cost)
       move(db, l.itemId, -l.qty, -cost, 'sale', 'sales', id)
@@ -84,13 +81,8 @@ export function voidSale(db: Database, input: z.input<typeof documentVoidInput>)
         amountPaisa: Math.min(held, sale.total), method: p.refundMethod, businessDate: p.businessDate ?? businessDate(), saleId: p.id })
     }
     for (const l of all<{ item_id: number; qty: number; cogs_paisa: number }>(db, 'SELECT item_id, qty, cogs_paisa FROM sale_lines WHERE sale_id = ?', p.id))
-    {
       move(db, l.item_id, l.qty, l.cogs_paisa, 'sale_void', 'sales', p.id)
-      // Stock or money must never sit on a hidden record
-      run(db, 'UPDATE items SET archived = 0 WHERE id = ?', l.item_id)
-    }
     markVoided(db, 'sales', p.id, p.reason)
-    if (partyBalance(db, 'customer', sale.customer) !== 0) run(db, 'UPDATE customers SET archived = 0 WHERE id = ?', sale.customer)
   })
 }
 

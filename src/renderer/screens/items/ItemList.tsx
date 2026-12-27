@@ -13,7 +13,7 @@ const GRID = 'grid grid-cols-[1.3fr_1.1fr_1fr_1.2fr_1.2fr_4rem_6rem_7rem] items-
 const RIGHT: readonly string[] = ['qty', 'avgPaisa', 'valuePaisa']
 const compare = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare
 
-export const EMPTY_FILTER: ItemFilter = { text: '', warehouseIds: [], stock: 'all', archived: false }
+export const EMPTY_FILTER: ItemFilter = { text: '', warehouseIds: [], stock: 'all' }
 
 export function ItemList({ filter, setFilter, onNew, onOpen, onHistory, onFix }: {
   filter: ItemFilter; setFilter: (f: ItemFilter) => void
@@ -85,7 +85,6 @@ export function ItemList({ filter, setFilter, onNew, onOpen, onHistory, onFix }:
           <option value="low">Low stock</option>
           <option value="missingCost">Missing cost</option>
         </select>
-        <label className="flex gap-1"><input type="checkbox" checked={filter.archived} onChange={(e) => change({ archived: e.target.checked })} /> Archived</label>
         {lists.houses.map((w) => {
           const on = filter.warehouseIds.includes(w.id)
           return (
@@ -113,9 +112,6 @@ export function ItemList({ filter, setFilter, onNew, onOpen, onHistory, onFix }:
             <Button plain onClick={() => onOpen('copy', row.id)}>Duplicate</Button>
             <Button plain onClick={() => onHistory(row)}>History</Button>
             <Button plain onClick={() => onFix(row.id)}>Fix stock</Button>
-            <Button plain onClick={() => void act(() => call('items.archive', { id: row.id, archived: !row.archived }), row.archived ? 'Item restored' : 'Item archived')}>
-              {row.archived ? 'Restore' : 'Archive'}
-            </Button>
             <Button plain onClick={() => setConfirmDelete(true)}>Delete</Button>
           </>
         )}

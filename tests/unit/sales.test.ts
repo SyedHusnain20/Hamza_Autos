@@ -6,7 +6,7 @@ import { backupTo, listBackups } from '../../src/main/services/backup'
 import { billHtml } from '../../src/main/services/bill'
 import { listItems } from '../../src/main/services/items'
 import { partyBalance, profitAndLoss } from '../../src/main/services/ledger'
-import { archiveParty, getParty, listParties } from '../../src/main/services/parties'
+import { getParty, listParties, updateParty } from '../../src/main/services/parties'
 import { createPayment } from '../../src/main/services/payments'
 import { costLines, createSale, getSale, voidSale } from '../../src/main/services/sales'
 import { readSettings } from '../../src/main/services/settings'
@@ -71,25 +71,21 @@ test('two drafts cannot oversell', () => {
   sell(s, a, 4, 150)
   expect(() => sell(s, a, 4, 150)).toThrow(code('OUT_OF_STOCK'))
   expect(s.stock(a)).toEqual({ q: 1, v: rs(100) })
-  expect(listItems(s.db, { text: '', warehouseIds: [], stock: 'all', archived: false })[0]?.lastSoldPaisa).toBe(rs(150))
+  expect(listItems(s.db, { text: '', warehouseIds: [], stock: 'all' })[0]?.lastSoldPaisa).toBe(rs(150))
 })
 
-test('archived records cannot be sold, and a void restores them', () => {
+test('a customer or item hidden before archiving was removed can be sold to and from', () => {
   const s = shop(), a = s.item('A', 1, rs(100))
-  const sale = sell(s, a, 1, 150, 150)
   s.db.prepare('UPDATE items SET archived = 1').run()
-  archiveParty(s.db, 'customer', s.customer, true)
-  expect(() => sell(s, s.item('B', 1, 1), 1, 1)).toThrow(code('ARCHIVED'))
-  voidSale(s.db, { id: sale, reason: 'x', payment: 'keep' })
-  expect(s.db.prepare('SELECT archived FROM items WHERE id = ?').pluck().get(a)).toBe(0)
-  expect(getParty(s.db, 'customer', s.customer).archived).toBe(false)
-  expect(s.stock(a)).toEqual({ q: 1, v: rs(100) })
+  s.db.prepare('UPDATE customers SET archived = 1').run()
+  sell(s, a, 1, 150)
+  expect(listParties(s.db, 'customer').map((c) => c.balancePaisa)).toEqual([rs(150)])
 })
 
 test('walk-in has no khata and cannot be changed', () => {
   const s = shop()
-  expect(listParties(s.db, 'customer', false).map((c) => c.name)).toEqual(['Ali'])
-  expect(() => archiveParty(s.db, 'customer', WALK_IN, true)).toThrow(code('WALK_IN_FIXED'))
+  expect(listParties(s.db, 'customer').map((c) => c.name)).toEqual(['Ali'])
+  expect(() => updateParty(s.db, 'customer', { id: WALK_IN, name: 'x' })).toThrow(code('WALK_IN_FIXED'))
   expect(() => getParty(s.db, 'customer', WALK_IN)).toThrow(code('WALK_IN_FIXED'))
 })
 
@@ -104,12 +100,6 @@ test('opening entry mistake corrects stock without touching profit, and can be v
   voidAdjustment(s.db, { id: fix, reason: 'x' })
   expect(s.stock(a)).toEqual({ q: 95, v: rs(9500) })
   expect(verifyData(s.db)).toEqual([])
-})
-
-test('stock cannot be added to an archived item', () => {
-  const s = shop(), a = s.item('A')
-  s.db.prepare('UPDATE items SET archived = 1').run()
-  expect(() => createAdjustment(s.db, { itemId: a, qtyDelta: 1, reason: 'other', unitCostPaisa: 1, businessDate: D })).toThrow(code('ARCHIVED'))
 })
 
 test('migration 4 keeps earlier adjustments', () => {

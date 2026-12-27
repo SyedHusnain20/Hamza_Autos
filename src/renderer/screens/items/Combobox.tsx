@@ -18,7 +18,7 @@ export function Combobox({ label, value, options, onChange, autoFocus }: {
   // Read on blur: after Enter the focus moves before React has drawn the picked name
   const latest = useRef(value)
   latest.current = value
-  const matches = options.filter((o) => !o.archived && o.name.toLowerCase().includes(typed.toLowerCase()))
+  const matches = options.filter((o) => o.name.toLowerCase().includes(typed.toLowerCase()))
     .sort((a, b) => Number(b.id === exact?.id) - Number(a.id === exact?.id)).slice(0, 8)
   const choices = [...matches.map((m) => m.name), ...(typed && !exact ? [typed] : [])]
   const isNew = (index: number) => index >= matches.length
@@ -60,7 +60,6 @@ export function Combobox({ label, value, options, onChange, autoFocus }: {
         </ul>
       )}
       {typed && !exact && !open && <p className="text-sm text-cover">New: will be added when you save</p>}
-      {exact?.archived === 1 && <p className="text-sm text-cover">This one is archived</p>}
     </div>
   )
 }

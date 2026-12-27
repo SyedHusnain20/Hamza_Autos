@@ -39,7 +39,7 @@ export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void;
   const { busy, run } = useAction()
   const fail = (e: Error) => toast(e.message, true)
 
-  const loadCustomers = async () => setCustomers(await call('customers.list', { archived: false }))
+  const loadCustomers = async () => setCustomers(await call('customers.list'))
   useEffect(() => { loadCustomers().catch(fail); picker.current?.focus() }, [])
 
   const cell = (key: 'qty' | 'price', itemId: number) => root.current?.querySelector<HTMLInputElement>(`[data-cell="${key}-${itemId}"]`)

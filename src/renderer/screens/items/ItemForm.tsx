@@ -130,7 +130,7 @@ export function ItemForm({ start, onClose, onCreated }: { start: FormMode; onClo
       <fieldset>
         <legend className="mb-1 font-semibold">Warehouses (at least one)</legend>
         <div className="flex flex-wrap items-center gap-2">
-          {lists.warehouses.filter((w) => !w.archived || houses.includes(w.id)).map((w) => (
+          {lists.warehouses.map((w) => (
             <label key={w.id} className={`flex gap-2 rounded-full border px-3 py-1 ${houses.includes(w.id) ? 'border-action bg-action text-white' : 'border-rule bg-white'}`}>
               <input type="checkbox" data-field="" checked={houses.includes(w.id)}
                 onChange={(e) => setHouses((h) => (e.target.checked ? [...h, w.id] : h.filter((x) => x !== w.id)))} />

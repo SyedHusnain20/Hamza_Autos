@@ -6,7 +6,7 @@ import { purchaseReturnInput, saleReturnInput, voidInput } from '../../shared/sc
 import { proportionalShare } from './costing'
 import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
-import { partyBalance, type PartyType } from './ledger'
+import { partyBalance } from './ledger'
 import { assertNotBilled, assertPosted, insertPayment, markVoided } from './payments'
 import { move, takeOut } from './stock'
 
@@ -15,15 +15,6 @@ interface Line { item_id: number; qty: number; price: number; cogs: number; retu
 function assertNotBeforeBill(date: string, billDate: string) {
   if (date < billDate) throw new DomainError('RETURN_BEFORE_BILL', `A return cannot be dated before its bill (${billDate}).`)
 }
-/** Stock or money must never sit on a hidden record. */
-const showItem = (db: Database, id: number) => run(db, 'UPDATE items SET archived = 0 WHERE id = ?', id)
-function showKhata(db: Database, type: PartyType, id: number) {
-  if (partyBalance(db, type, id) !== 0) run(db, `UPDATE ${type}s SET archived = 0 WHERE id = ?`, id)
-}
-const customerOfReturn = (db: Database, id: number) => one<{ c: number }>(db,
-  'SELECT s.customer_id c FROM sale_returns r JOIN sales s ON s.id = r.sale_id WHERE r.id = ?', id).c
-const supplierOfReturn = (db: Database, id: number) => one<{ s: number }>(db,
-  'SELECT p.supplier_id s FROM purchase_returns r JOIN purchases p ON p.id = r.purchase_id WHERE r.id = ?', id).s
 
 /** What saving would do, worked out by saving and then rolling back, so screen and books cannot differ. */
 export function previewSaleReturn(db: Database, input: z.input<typeof saleReturnInput>) {
@@ -70,7 +61,6 @@ export function createSaleReturn(db: Database, input: z.input<typeof saleReturnI
       run(db, 'UPDATE sale_lines SET returned_qty = returned_qty + ?, returned_cogs_paisa = returned_cogs_paisa + ? WHERE id = ?',
         r.qty, cost, r.saleLineId)
       move(db, l.item_id, r.qty, cost, 'sale_return', 'sale_returns', id)
-      showItem(db, l.item_id)
       gross += r.qty * l.price
       refunded += value
       total += value
@@ -89,7 +79,6 @@ export function createSaleReturn(db: Database, input: z.input<typeof saleReturnI
       run(db, 'UPDATE sale_returns SET on_khata = 1 WHERE id = ?', id)
       run(db, 'UPDATE payments SET on_khata = 1 WHERE sale_return_id = ?', id)
     }
-    showKhata(db, 'customer', sale.customer)
     return id
   })
 }
@@ -109,7 +98,6 @@ export function voidSaleReturn(db: Database, input: z.input<typeof voidInput>): 
     for (const refund of all<{ id: number }>(db, `SELECT id FROM payments WHERE sale_return_id = ? AND status = 'posted'`, id))
       markVoided(db, 'payments', refund.id, reason)
     markVoided(db, 'sale_returns', id, reason)
-    showKhata(db, 'customer', customerOfReturn(db, id))
   })
 }
 
@@ -135,7 +123,6 @@ export function createPurchaseReturn(db: Database, input: z.input<typeof purchas
       total = safe(total + value)
     }
     run(db, 'UPDATE purchase_returns SET total_paisa = ?, on_khata = 1 WHERE id = ?', total, id)
-    showKhata(db, 'supplier', supplierOfReturn(db, id))
     return id
   })
 }
@@ -148,14 +135,10 @@ export function voidPurchaseReturn(db: Database, input: z.input<typeof voidInput
     // Put back exactly the value the return removed, which may be less than its price
     for (const m of all<{ item_id: number; qty: number; value: number }>(db, `SELECT item_id, qty_delta qty, value_delta_paisa value
       FROM stock_movements WHERE movement_type = 'purchase_return' AND ref_id = ?`, id))
-    {
       move(db, m.item_id, -m.qty, -m.value, 'purchase_return_void', 'purchase_returns', id)
-      showItem(db, m.item_id)
-    }
     for (const l of all<{ line: number; qty: number }>(db,
       'SELECT purchase_line_id line, qty FROM purchase_return_lines WHERE purchase_return_id = ?', id))
       run(db, 'UPDATE purchase_lines SET returned_qty = returned_qty - ? WHERE id = ?', l.qty, l.line)
     markVoided(db, 'purchase_returns', id, reason)
-    showKhata(db, 'supplier', supplierOfReturn(db, id))
   })
 }

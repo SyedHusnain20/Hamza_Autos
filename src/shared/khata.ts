@@ -34,6 +34,8 @@ export interface Unbilled extends KhataRows {
   balancePaisa: number
 }
 
+export interface EarlierRecord { id: number; docNo: string; date: string; items: string; totalPaisa: number; voided: boolean }
+
 export interface BillFigures {
   previousPaisa: number
   /** The ticked entries. */

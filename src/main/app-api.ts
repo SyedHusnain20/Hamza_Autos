@@ -10,8 +10,8 @@ import { migrate } from './db/migrate'
 import { changePassword, checkPassword, hasPassword, recover, replaceRecoveryCode, setPassword } from './services/auth'
 import { assertBackupFolders, backupTo, checkBackup, listBackups, snapshot } from './services/backup'
 import { write } from './services/db'
-import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem } from './services/items'
-import { archiveMaster, createItem, createMaster, createParty, listMasters, renameMaster } from './services/masters'
+import { deleteItem, getItem, itemMovements, listItems, updateItem } from './services/items'
+import { createItem, createMaster, createParty, listMasters, renameMaster } from './services/masters'
 import { profitAndLoss, statement } from './services/ledger'
 import { getDashboard, getDay } from './services/daybook'
 import { createCategory, createExpense, listCategories, renameCategory, voidExpense } from './services/expenses'
@@ -19,11 +19,11 @@ import { createPurchase, getPurchase, listPurchases, voidPurchase } from './serv
 import { createAdjustment, listAdjustments, voidAdjustment } from './services/adjustments'
 import { createPurchaseReturn, createSaleReturn, previewSaleReturn, voidPurchaseReturn, voidSaleReturn } from './services/returns'
 import { billHtml } from './services/bill'
-import { addEntry, deleteEntry, deleteKhataPayment, editEntry, editKhataPayment, listUnbilled } from './services/khata'
+import { addEntry, deleteEntry, deleteKhataPayment, editEntry, editKhataPayment, earlierRecords, listUnbilled } from './services/khata'
 import { generateBill, getBill, listBills, previewBill, restoreBill } from './services/partyBills'
 import { createPayment, partyPayments, voidPayment } from './services/payments'
 import { statementHtml } from './services/statement'
-import { archiveParty, assertNotWalkIn, getParty, listParties, updateParty } from './services/parties'
+import { assertNotWalkIn, getParty, listParties, updateParty } from './services/parties'
 import { costLines, createSale, getSale, listSales, voidSale } from './services/sales'
 import { getSetting, readSettings, saveSettings, setSetting } from './services/settings'
 
@@ -141,29 +141,25 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'masters.list': ({ kind }) => listMasters(db, kind),
     'masters.create': ({ kind, name }) => ({ id: createMaster(db, kind, name) }),
     'masters.rename': ({ kind, id, name }) => { renameMaster(db, kind, id, name); return null },
-    'masters.archive': ({ kind, id, archived }) => { archiveMaster(db, kind, id, archived); return null },
     'items.list': (filter) => listItems(db, filter),
     'items.get': ({ id }) => getItem(db, id),
     'items.create': (item) => ({ id: createItem(db, item) }),
     'items.update': (item) => { updateItem(db, item); return null },
-    'items.archive': ({ id, archived }) => { archiveItem(db, id, archived); return null },
     'items.delete': ({ id }) => { deleteItem(db, id); return null },
     'items.movements': ({ id }) => itemMovements(db, id),
-    'suppliers.list': ({ archived }) => listParties(db, 'supplier', archived),
+    'suppliers.list': () => listParties(db, 'supplier'),
     'suppliers.get': ({ id }) => getParty(db, 'supplier', id),
     'suppliers.create': (p) => ({ id: createParty(db, 'suppliers', p) }),
     'suppliers.update': (p) => { updateParty(db, 'supplier', p); return null },
-    'suppliers.archive': ({ id, archived }) => { archiveParty(db, 'supplier', id, archived); return null },
     'suppliers.statement': ({ id, from, to }) => statement(db, 'supplier', id, from, to),
     'purchases.list': (filter) => listPurchases(db, filter),
     'purchases.get': ({ id }) => getPurchase(db, id),
     'purchases.create': (p) => ({ id: createPurchase(db, p) }),
     'purchases.void': (p) => { voidPurchase(db, p); return null },
-    'customers.list': ({ archived }) => listParties(db, 'customer', archived),
+    'customers.list': () => listParties(db, 'customer'),
     'customers.get': ({ id }) => getParty(db, 'customer', id),
     'customers.create': (p) => ({ id: createParty(db, 'customers', p) }),
     'customers.update': (p) => { updateParty(db, 'customer', p); return null },
-    'customers.archive': ({ id, archived }) => { archiveParty(db, 'customer', id, archived); return null },
     'customers.statement': ({ id, from, to }) => { assertNotWalkIn(db, 'customer', id); return statement(db, 'customer', id, from, to) },
     'sales.list': (filter) => listSales(db, filter),
     'sales.get': ({ id }) => getSale(db, id),
@@ -182,6 +178,7 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'bills.pdf': ({ id }) => printer.pdf(bill(id), `${getSale(db, id).docNo}.pdf`),
     'bills.png': async ({ id }) => { await printer.png(bill(id)); return null },
     'khata.unbilled': ({ type, partyId }) => listUnbilled(db, type, partyId),
+    'khata.earlier': ({ type, partyId }) => earlierRecords(db, type, partyId),
     'khata.add': (p) => ({ id: addEntry(db, p) }),
     'khata.edit': (p) => ({ id: editEntry(db, p) }),
     'khata.delete': (p) => { deleteEntry(db, p); return null },

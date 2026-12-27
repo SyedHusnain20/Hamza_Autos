@@ -8,11 +8,11 @@ import { averageCost } from './costing'
 import { all, one, run, sum, write } from './db'
 import { refreshSearch, setWarehouses, unique } from './masters'
 
-type Raw = Omit<ItemRow, 'avgPaisa' | 'archived' | 'missingCost'> & { archived: number; missingCost: number }
+type Raw = Omit<ItemRow, 'avgPaisa' | 'missingCost'> & { missingCost: number }
 
 export function listItems(db: Database, f: ItemFilter): ItemRow[] {
-  const where = ['i.archived = ?']
-  const args: unknown[] = [f.archived ? 1 : 0]
+  const where = ['1']
+  const args: unknown[] = []
   // Every typed word must match somewhere, in any order. instr() treats % and _ as ordinary characters.
   for (const word of f.text.toLowerCase().split(/\s+/).filter(Boolean)) {
     where.push('instr(i.search_text, ?) > 0')
@@ -30,7 +30,7 @@ export function listItems(db: Database, f: ItemFilter): ItemRow[] {
   if (f.stock === 'missingCost') where.push(missing)
 
   return all<Raw>(db, `SELECT i.id, n.name, c.name company, i.code, coalesce(i.description, '') description,
-      i.qty_on_hand qty, i.stock_value_paisa valuePaisa, i.reorder_level reorderLevel, i.archived,
+      i.qty_on_hand qty, i.stock_value_paisa valuePaisa, i.reorder_level reorderLevel,
       coalesce((SELECT group_concat(w.name, ', ') FROM item_warehouses iw JOIN warehouses w ON w.id = iw.warehouse_id
         WHERE iw.item_id = i.id), '') warehouses, ${missing} missingCost,
       (SELECT l.unit_price_paisa FROM sale_lines l JOIN sales s ON s.id = l.sale_id
@@ -38,7 +38,7 @@ export function listItems(db: Database, f: ItemFilter): ItemRow[] {
     FROM items i JOIN item_names n ON n.id = i.name_id JOIN companies c ON c.id = i.company_id
     WHERE ${where.join(' AND ')}
     ORDER BY n.name COLLATE NOCASE, c.name COLLATE NOCASE, i.code`, ...args)
-    .map((r) => ({ ...r, archived: r.archived === 1, missingCost: r.missingCost === 1, avgPaisa: averageCost(r.valuePaisa, r.qty) }))
+    .map((r) => ({ ...r, missingCost: r.missingCost === 1, avgPaisa: averageCost(r.valuePaisa, r.qty) }))
 }
 
 export function getItem(db: Database, id: number): ItemDetail {
@@ -61,15 +61,6 @@ export function updateItem(db: Database, input: z.input<typeof itemUpdate>): voi
     setWarehouses(db, p.id, p.warehouseIds)
     refreshSearch(db, 'id = ?', p.id)
   }))
-}
-
-export function archiveItem(db: Database, id: number, archived: boolean): void {
-  write(db, () => {
-    const { qty } = one<{ qty: number }>(db, 'SELECT qty_on_hand qty FROM items WHERE id = ?', id)
-    // Hiding an item that still has stock would hide money from the owner
-    if (archived && qty > 0) throw new DomainError('ITEM_HAS_STOCK')
-    run(db, 'UPDATE items SET archived = ?, updated_at = ? WHERE id = ?', archived ? 1 : 0, Date.now(), id)
-  })
 }
 
 /** Only an item that never had stock can be deleted (D-18). Every document line makes a movement. */

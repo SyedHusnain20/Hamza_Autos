@@ -43,9 +43,9 @@ export function PaymentHistory({ type, payments, onDeleted }: { type: PartyType;
                 <td>{kind(type, p)}{p.note && <span className="block text-sm">{p.note}</span>}</td>
                 <td>{METHOD_NAMES[p.method]}</td>
                 <td className="text-right">{formatMoney(p.amountPaisa)}</td>
-                <td className="pl-6">{p.source || '-'}</td>
-                {/* A return's refund goes only when the return is voided */}
-                <td className="text-right">{!p.ofReturn && (
+                <td className="pl-6">{p.billNo || (p.unbilled ? 'Unbilled' : `Earlier${p.source ? ` · ${p.source}` : ''}`)}</td>
+                {/* Unbilled ones are changed in the list above, billed ones are locked, a return's refund goes with the return */}
+                <td className="text-right">{!p.ofReturn && !p.unbilled && !p.billNo && (
                   <button type="button" className="underline" aria-label={`Delete ${p.docNo}`} onClick={() => setDeleting(p)}>Delete</button>
                 )}</td>
               </tr>

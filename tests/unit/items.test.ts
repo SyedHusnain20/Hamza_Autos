@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem } from '../../src/main/services/items'
-import { archiveMaster, createItem, createMaster, listMasters, renameMaster } from '../../src/main/services/masters'
+import { deleteItem, getItem, itemMovements, listItems, updateItem } from '../../src/main/services/items'
+import { createItem, createMaster, listMasters, renameMaster } from '../../src/main/services/masters'
 import { verifyData } from '../../src/main/services/verify'
 import type { ItemFilter } from '../../src/shared/items'
 import { rs, shop } from '../helpers/shop'
 
-const all: ItemFilter = { text: '', warehouseIds: [], stock: 'all', archived: false }
+const all: ItemFilter = { text: '', warehouseIds: [], stock: 'all' }
 const find = (s: ReturnType<typeof shop>, part: Partial<ItemFilter>) => listItems(s.db, { ...all, ...part }).map((r) => r.code)
 
 describe('items', () => {
@@ -60,20 +60,17 @@ describe('items', () => {
     expect(find(s, { stock: 'missingCost' })).toEqual(['free'])
   })
 
-  test('archive and delete rules, history and integrity', () => {
+  test('delete rules, history, and items hidden before archiving was removed', () => {
     const s = shop()
     const stocked = s.item('stocked', 3, rs(50))
     const empty = s.item('empty')
-    expect(() => archiveItem(s.db, stocked, true)).toThrow('ITEM_HAS_STOCK')
     expect(() => deleteItem(s.db, stocked)).toThrow('ITEM_IN_USE')
-    archiveItem(s.db, empty, true)
-    expect(find(s, {})).toEqual(['stocked'])
-    expect(find(s, { archived: true })).toEqual(['empty'])
+    for (const table of ['items', 'item_names', 'companies', 'warehouses']) s.db.prepare(`UPDATE ${table} SET archived = 1`).run()
+    expect(find(s, {})).toEqual(['empty', 'stocked'])
+    expect(listMasters(s.db, 'warehouses')).toMatchObject([{ items: 2 }])
     deleteItem(s.db, empty)
-    expect(find(s, { archived: true })).toEqual([])
+    expect(find(s, {})).toEqual(['stocked'])
     expect(itemMovements(s.db, stocked)).toMatchObject([{ type: 'opening', qty: 3, qtyAfter: 3, valueAfterPaisa: rs(150) }])
-    archiveMaster(s.db, 'warehouses', s.warehouse, true)
-    expect(listMasters(s.db, 'warehouses')).toMatchObject([{ archived: 1, items: 1 }])
     expect(verifyData(s.db)).toEqual([])
   })
 

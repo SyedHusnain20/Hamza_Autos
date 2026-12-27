@@ -6,12 +6,11 @@ export interface ItemFilter {
   nameId?: number | undefined
   companyId?: number | undefined
   stock: 'all' | 'zero' | 'low' | 'missingCost'
-  archived: boolean
 }
 export interface ItemRow {
   id: number; name: string; company: string; code: string; description: string; warehouses: string
   qty: number; avgPaisa: number; valuePaisa: number; reorderLevel: number | null
-  archived: boolean; missingCost: boolean; lastSoldPaisa: number | null
+  missingCost: boolean; lastSoldPaisa: number | null
 }
 export interface ItemDetail {
   id: number; nameId: number; name: string; companyId: number; company: string; code: string
@@ -22,7 +21,7 @@ export interface ItemMovement {
   qty: number; valuePaisa: number; qtyAfter: number; valueAfterPaisa: number
   reason: AdjustmentReason | null
 }
-export interface Master { id: number; name: string; archived: number; items: number }
+export interface Master { id: number; name: string; items: number }
 export const ADJUSTMENT_REASONS = {
   count_correction: 'Count correction', opening_mistake: 'Opening entry mistake', damaged: 'Damaged', lost: 'Lost', other: 'Other'
 } as const

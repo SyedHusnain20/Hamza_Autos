@@ -17,8 +17,7 @@ export function PurchasesScreen() {
   const fail = (e: Error) => toast(e.message, true)
 
   useEffect(() => {
-    Promise.all([call('suppliers.list', { archived: false }), call('suppliers.list', { archived: true })])
-      .then(([a, b]) => setSuppliers([...a, ...b]), fail)
+    call('suppliers.list').then(setSuppliers, fail)
   }, [open])
   useEffect(() => {
     const mine = ++request.current

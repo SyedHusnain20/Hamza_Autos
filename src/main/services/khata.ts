@@ -2,7 +2,7 @@ import type { Database } from 'better-sqlite3'
 import type { z } from 'zod'
 import { DomainError } from '../../shared/errors'
 import { safe } from '../../shared/money'
-import type { KhataEntry, KhataPayment, KhataReturn, Unbilled } from '../../shared/khata'
+import type { EarlierRecord, KhataEntry, KhataPayment, KhataReturn, Unbilled } from '../../shared/khata'
 import type { PartyType } from '../../shared/parties'
 import { entryInput, entryRef, entryUpdate, khataPaymentUpdate } from '../../shared/schemas/documents'
 import { all, one, run, sum, write } from './db'
@@ -67,6 +67,17 @@ export function listUnbilled(db: Database, type: PartyType, partyId: number): Un
     payments: selectPayments(db, type, `p.${type}_id = ? AND ${open('p')}`, partyId),
     balancePaisa: partyBalance(db, type, partyId)
   }
+}
+
+/** Sales or purchases of this party that were never khata entries: made before bills, or on the old pages. */
+export function earlierRecords(db: Database, type: PartyType, partyId: number): EarlierRecord[] {
+  assertNotWalkIn(db, type, partyId)
+  const s = SIDE[type]
+  return all<Omit<EarlierRecord, 'voided'> & { voided: number }>(db, `SELECT e.id, e.doc_no docNo, e.business_date date,
+    (SELECT group_concat(qty || ' × ' || label_snapshot, ', ') FROM ${s.lines} WHERE ${s.key} = e.id) items,
+    e.total_paisa totalPaisa, e.status = 'voided' voided
+    FROM ${s.entries} e WHERE e.${type}_id = ? AND e.on_khata = 0 ORDER BY e.business_date DESC, e.id DESC`, partyId)
+    .map((r) => ({ ...r, voided: r.voided === 1 }))
 }
 
 type Entry = z.output<typeof entryInput>

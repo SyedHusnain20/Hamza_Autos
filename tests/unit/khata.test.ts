@@ -5,11 +5,11 @@ import { join } from 'node:path'
 import { createAppApi } from '../../src/main/app-api'
 import { openDatabase } from '../../src/main/db/connection'
 import { MIGRATIONS, migrate } from '../../src/main/db/migrate'
-import { addEntry, deleteEntry, deleteKhataPayment, editEntry, editKhataPayment, listUnbilled } from '../../src/main/services/khata'
+import { addEntry, deleteEntry, deleteKhataPayment, editEntry, editKhataPayment, earlierRecords, listUnbilled } from '../../src/main/services/khata'
 import { partyBalance, profitAndLoss } from '../../src/main/services/ledger'
 import { updateParty } from '../../src/main/services/parties'
 import { generateBill, getBill, listBills, previewBill, restoreBill } from '../../src/main/services/partyBills'
-import { createPayment, voidPayment } from '../../src/main/services/payments'
+import { createPayment, partyPayments, voidPayment } from '../../src/main/services/payments'
 import { voidPurchase } from '../../src/main/services/purchases'
 import { createPurchaseReturn, createSaleReturn, voidPurchaseReturn, voidSaleReturn } from '../../src/main/services/returns'
 import { createSale, voidSale } from '../../src/main/services/sales'
@@ -319,6 +319,20 @@ test('upgrading a version 5 database: old records are not unbilled, balances sta
     expect(db.prepare(`SELECT archived FROM ${type}s WHERE id = ?`).pluck().get(id)).toBe(0)
   }
   db.close()
+})
+
+test('earlier records and the source of each payment', () => {
+  const s = shop()
+  const item = s.item('A', 20, rs(100))
+  const old = createSale(s.db, { customerId: s.customer, businessDate: D, lines: [{ itemId: item, qty: 2, unitPricePaisa: rs(150) }], receivedPaisa: rs(50) })
+  const entry = add(s, 'customer', item, 1, 150)
+  pay(s, 'customer', 100)
+  generateBill(s.db, all(s, 'customer'))
+  pay(s, 'customer', 20)
+  expect(earlierRecords(s.db, 'customer', s.customer)).toMatchObject([{ id: old, items: '2 × Bearing - NSK - A', totalPaisa: rs(300), voided: false }])
+  expect(entry).toBeGreaterThan(old)
+  expect(partyPayments(s.db, 'customer', s.customer).map((p) => [p.billNo, p.unbilled, p.source])).toEqual(
+    [['', true, ''], ['CB-000001', false, ''], ['', false, 'SL-000001']])
 })
 
 test('the screen commands reach the engine', async () => {

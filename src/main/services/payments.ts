@@ -54,7 +54,7 @@ export function createPayment(db: Database, input: z.input<typeof paymentInput>)
   return write(db, () => {
     // Walk-in has no khata; its money moves only with a sale or a return
     if (p.partyType === 'customer' && isWalkIn(db, p.partyId)) throw new DomainError('WALK_IN_NO_PAYMENT')
-    if (one<{ a: number }>(db, `SELECT archived a FROM ${p.partyType}s WHERE id = ?`, p.partyId).a) throw new DomainError('ARCHIVED', 'This khata is archived. Restore it first.')
+    one(db, `SELECT id FROM ${p.partyType}s WHERE id = ?`, p.partyId)
     // A refund can only give back an advance
     const refund = p.direction === (p.partyType === 'customer' ? 'out' : 'in')
     if (refund && p.saleId === undefined && p.purchaseId === undefined && p.amountPaisa > -partyBalance(db, p.partyType, p.partyId))
@@ -77,24 +77,23 @@ export function createPayment(db: Database, input: z.input<typeof paymentInput>)
 export function voidPayment(db: Database, input: z.input<typeof voidInput>): void {
   const { id, reason } = voidInput.parse(input)
   write(db, () => {
-    const p = one<{ status: string; c: number | null; s: number | null; r: number | null }>(db, 'SELECT status, customer_id c, supplier_id s, sale_return_id r FROM payments WHERE id = ?', id)
+    const p = one<{ status: string; c: number | null; r: number | null }>(db, 'SELECT status, customer_id c, sale_return_id r FROM payments WHERE id = ?', id)
     if (p.status === 'voided') throw new DomainError('ALREADY_VOIDED')
     if (p.c !== null && isWalkIn(db, p.c)) throw new DomainError('WALK_IN_NO_PAYMENT')
     if (p.r !== null) throw new DomainError('REFUND_OF_RETURN', 'This refund belongs to a sale return. Void the return instead.')
     assertNotBilled(db, 'payments', id)
     markVoided(db, 'payments', id, reason)
-    const [type, party] = p.c !== null ? ['customer', p.c] as const : ['supplier', p.s!] as const
-    // Money must never sit on a hidden record
-    if (partyBalance(db, type, party) !== 0) run(db, `UPDATE ${type}s SET archived = 0 WHERE id = ?`, party)
   })
 }
 
 /** One party's payments, newest first. Deleted (voided) ones are left to the day book. */
 export function partyPayments(db: Database, type: PartyType, partyId: number): PartyPayment[] {
-  return all<Omit<PartyPayment, 'ofReturn'> & { ofReturn: number }>(db, `SELECT p.id, p.doc_no docNo, p.business_date date,
+  return all<Omit<PartyPayment, 'ofReturn' | 'unbilled'> & { ofReturn: number; unbilled: number }>(db, `SELECT p.id, p.doc_no docNo, p.business_date date,
     p.direction, p.amount_paisa amountPaisa, p.method, coalesce(p.note, '') note,
-    coalesce(sa.doc_no, pu.doc_no, '') source, p.sale_return_id IS NOT NULL ofReturn
+    coalesce(sa.doc_no, pu.doc_no, '') source, p.sale_return_id IS NOT NULL ofReturn,
+    coalesce(b.doc_no, '') billNo, p.on_khata = 1 AND p.${type}_bill_id IS NULL unbilled
     FROM payments p LEFT JOIN sales sa ON sa.id = p.sale_id LEFT JOIN purchases pu ON pu.id = p.purchase_id
+    LEFT JOIN ${type}_bills b ON b.id = p.${type}_bill_id
     WHERE p.${type}_id = ? AND p.status = 'posted' ORDER BY p.business_date DESC, p.id DESC`, partyId)
-    .map((r) => ({ ...r, ofReturn: r.ofReturn === 1 }))
+    .map((r) => ({ ...r, ofReturn: r.ofReturn === 1, unbilled: r.unbilled === 1 }))
 }

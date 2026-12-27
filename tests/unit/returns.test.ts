@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest'
 import { createAdjustment, listAdjustments, voidAdjustment } from '../../src/main/services/adjustments'
-import { itemMovements, archiveItem } from '../../src/main/services/items'
+import { itemMovements } from '../../src/main/services/items'
 import { partyBalance, profitAndLoss } from '../../src/main/services/ledger'
-import { archiveParty } from '../../src/main/services/parties'
 import { createPurchase, getPurchase } from '../../src/main/services/purchases'
 import { createPurchaseReturn, createSaleReturn, previewSaleReturn, voidPurchaseReturn, voidSaleReturn } from '../../src/main/services/returns'
 import { createSale, getSale, listSales, voidSale } from '../../src/main/services/sales'
@@ -83,25 +82,14 @@ test('a return cannot be dated before its bill', () => {
     lines: [{ purchaseLineId: getPurchase(s.db, purchase).lines[0]!.id, qty: 1 }] })).toThrow(code('RETURN_BEFORE_BILL'))
 })
 
-test('returns and their voids bring archived items, customers and suppliers back into view', () => {
+test('a purchase return and its void move the pieces out and back', () => {
   const s = shop()
   const a = s.item('A')
   const purchase = createPurchase(s.db, { supplierId: s.supplier, businessDate: D, paidPaisa: rs(200), lines: [{ itemId: a, qty: 2, unitCostPaisa: rs(100) }] })
-  const sale = sell(s, a, 2, 150, 300)
-  const archived = (table: string, id: number) => s.db.prepare(`SELECT archived FROM ${table} WHERE id = ?`).pluck().get(id)
-  archiveItem(s.db, a, true)
-  archiveParty(s.db, 'customer', s.customer, true)
-  back(s, sale, 2)
-  expect([archived('items', a), archived('customers', s.customer)]).toEqual([0, 0])
-
-  archiveParty(s.db, 'supplier', s.supplier, true)
   const ret = createPurchaseReturn(s.db, { purchaseId: purchase, businessDate: D,
     lines: [{ purchaseLineId: getPurchase(s.db, purchase).lines[0]!.id, qty: 2 }] })
-  expect(archived('suppliers', s.supplier)).toBe(0)
   expect(getPurchase(s.db, purchase).returns[0]).toMatchObject({ docNo: 'PR-000001', totalPaisa: rs(200) })
-  archiveItem(s.db, a, true)
   voidPurchaseReturn(s.db, { id: ret, reason: 'x' })
-  expect(archived('items', a)).toBe(0)
   expect(s.stock(a)).toEqual({ q: 2, v: rs(200) })
 })
 

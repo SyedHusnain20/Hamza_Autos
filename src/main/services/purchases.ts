@@ -7,7 +7,6 @@ import type { PurchaseDetail, PurchaseFilter, PurchaseRow } from '../../shared/p
 import { documentVoidInput, purchaseInput } from '../../shared/schemas/documents'
 import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
-import { partyBalance } from './ledger'
 import { assertNotBilled, assertPosted, insertPayment, markVoided, netPaid } from './payments'
 import { move, stockOf, takeOut } from './stock'
 
@@ -15,15 +14,12 @@ export function createPurchase(db: Database, input: z.input<typeof purchaseInput
   const p = purchaseInput.parse(input)
   return write(db, () => {
     assertEntryDate(db, p.businessDate)
-    if (one<{ a: number }>(db, 'SELECT archived a FROM suppliers WHERE id = ?', p.supplierId).a)
-      throw new DomainError('ARCHIVED', 'This supplier is archived')
+    one(db, 'SELECT id FROM suppliers WHERE id = ?', p.supplierId)
     const total = p.lines.reduce((t, l) => safe(t + safe(l.qty * l.unitCostPaisa)), 0)
     const id = run(db, `INSERT INTO purchases (doc_no, supplier_id, business_date, supplier_invoice_no, total_paisa, note, created_at)
       VALUES (?,?,?,?,?,?,?)`, nextDocNo(db, 'purchase'), p.supplierId, p.businessDate, p.supplierInvoiceNo ?? null, total, p.note ?? null, Date.now())
     for (const l of p.lines) {
       const value = l.qty * l.unitCostPaisa
-      if (one<{ a: number }>(db, 'SELECT archived a FROM items WHERE id = ?', l.itemId).a)
-        throw new DomainError('ARCHIVED', `${stockOf(db, l.itemId).label} is archived`)
       run(db, `INSERT INTO purchase_lines (purchase_id, item_id, label_snapshot, qty, unit_cost_paisa, line_total_paisa)
         VALUES (?,?,?,?,?,?)`, id, l.itemId, stockOf(db, l.itemId).label, l.qty, l.unitCostPaisa, value)
       move(db, l.itemId, l.qty, value, 'purchase', 'purchases', id)
@@ -59,8 +55,6 @@ export function voidPurchase(db: Database, input: z.input<typeof documentVoidInp
       'SELECT item_id, qty, line_total_paisa FROM purchase_lines WHERE purchase_id = ?', p.id))
       takeOut(db, l.item_id, l.qty, removedPaisa ?? stands ?? l.line_total_paisa, 'purchase_void', 'purchases', p.id)
     markVoided(db, 'purchases', p.id, p.reason)
-    // An archived supplier who now has a balance must show up in the list again
-    if (partyBalance(db, 'supplier', supplier) !== 0) run(db, 'UPDATE suppliers SET archived = 0 WHERE id = ?', supplier)
   })
 }
 

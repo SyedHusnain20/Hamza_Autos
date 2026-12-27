@@ -74,7 +74,7 @@ export function getDashboard(db: Database): Dashboard {
   const date = businessDate()
   const t = dayTotals(db, date)
   // Advances are left out, as on the party screens
-  const due = (type: 'customer' | 'supplier') => [false, true].flatMap((archived) => listParties(db, type, archived))
+  const due = (type: 'customer' | 'supplier') => listParties(db, type)
     .reduce((total, p) => total + Math.max(0, p.balancePaisa), 0)
   return {
     date, sales: t.sales, expenses: t.expenses, grossProfit: t.grossProfit, netProfit: t.netProfit,

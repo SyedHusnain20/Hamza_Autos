@@ -51,8 +51,8 @@ export function PaymentPanel({ type, party, onSaved }: { type: PartyType; party:
     <section aria-label="Make a payment" className="rounded border border-rule bg-white p-4">
       <form className="space-y-3" onSubmit={save}>
         <h2 className="text-lg font-semibold">Make a payment</h2>
-        <div className="grid gap-3 md:grid-cols-3">
-          <label className="block">
+        <div className="grid grid-cols-2 gap-3">
+          <label className="col-span-2 block">
             <span className="mb-1 block font-semibold">Type</span>
             <select className={`${INPUT} w-full py-2`} value={giveBack ? 'back' : 'pay'}
               onChange={(e) => { setBack(e.target.value === 'back'); setWarning('') }}>
@@ -70,7 +70,7 @@ export function PaymentPanel({ type, party, onSaved }: { type: PartyType; party:
           <div ref={amountBox}>
             <Field label="Amount (Rs.)" inputMode="decimal" value={f.amount} onChange={(e) => set({ amount: e.target.value })} />
           </div>
-          <div className="md:col-span-2">
+          <div>
             <Field label="Note (optional)" maxLength={200} value={f.note} onChange={(e) => set({ note: e.target.value })} />
           </div>
         </div>

@@ -16,22 +16,22 @@ export function assertNotWalkIn(db: Database, type: PartyType, id: number) {
     throw new DomainError('WALK_IN_FIXED')
 }
 
-export function listParties(db: Database, type: PartyType, archived: boolean): PartyRow[] {
+export function listParties(db: Database, type: PartyType): PartyRow[] {
   const activity = partyActivity(db, type)
   return all<{ id: number; name: string; phone: string; opening: number; created: number }>(db,
     `SELECT id, name, coalesce(phone, '') phone, opening_balance_paisa opening, created_at created
-      FROM ${type}s WHERE archived = ? AND ${REAL[type]} ORDER BY name COLLATE NOCASE`, archived ? 1 : 0)
+      FROM ${type}s WHERE ${REAL[type]} ORDER BY name COLLATE NOCASE`)
     .map(({ opening, created, ...p }) => ({
-      ...p, archived, balancePaisa: opening + (activity.get(p.id)?.amount ?? 0), lastDate: activity.get(p.id)?.last ?? businessDate(created)
+      ...p, balancePaisa: opening + (activity.get(p.id)?.amount ?? 0), lastDate: activity.get(p.id)?.last ?? businessDate(created)
     }))
 }
 
 export function getParty(db: Database, type: PartyType, id: number): PartyDetail {
   assertNotWalkIn(db, type, id)
-  const p = one<Omit<PartyDetail, 'balancePaisa' | 'archived'> & { archived: number }>(db, `SELECT id, name,
+  const p = one<Omit<PartyDetail, 'balancePaisa'>>(db, `SELECT id, name,
     coalesce(phone, '') phone, coalesce(address, '') address, coalesce(note, '') note,
-    opening_balance_paisa openingBalancePaisa, archived FROM ${type}s WHERE id = ?`, id)
-  return { ...p, archived: p.archived === 1, balancePaisa: partyBalance(db, type, id) }
+    opening_balance_paisa openingBalancePaisa FROM ${type}s WHERE id = ?`, id)
+  return { ...p, balancePaisa: partyBalance(db, type, id) }
 }
 
 export function updateParty(db: Database, type: PartyType, input: z.input<typeof partyUpdate>): void {
@@ -44,12 +44,4 @@ export function updateParty(db: Database, type: PartyType, input: z.input<typeof
     if (old.openingBalancePaisa !== p.openingBalancePaisa)
       audit(db, 'opening_balance', `${type}s`, p.id, `${old.openingBalancePaisa} -> ${p.openingBalancePaisa}`)
   }))
-}
-
-export function archiveParty(db: Database, type: PartyType, id: number, archived: boolean): void {
-  write(db, () => {
-    const p = getParty(db, type, id)
-    if (archived && p.balancePaisa !== 0) throw new DomainError('PARTY_HAS_BALANCE')
-    run(db, `UPDATE ${type}s SET archived = ? WHERE id = ?`, archived ? 1 : 0, id)
-  })
 }
