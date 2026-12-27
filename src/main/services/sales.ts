@@ -9,7 +9,7 @@ import { costOfPieces } from './costing'
 import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
 import { partyBalance } from './ledger'
-import { assertPosted, insertPayment, markVoided, netPaid } from './payments'
+import { assertNotBilled, assertPosted, insertPayment, markVoided, netPaid } from './payments'
 import { move, stockOf } from './stock'
 
 /**
@@ -26,7 +26,8 @@ export function costLines(db: Database, lines: { itemId: number; qty: number }[]
   })
 }
 
-export function createSale(db: Database, input: z.input<typeof saleInput>): number {
+/** keepCosts: the cost of each line, when an edit must not change it. */
+export function createSale(db: Database, input: z.input<typeof saleInput>, keepCosts?: number[]): number {
   const p = saleInput.parse(input)
   return write(db, () => {
     assertEntryDate(db, p.businessDate)
@@ -46,8 +47,9 @@ export function createSale(db: Database, input: z.input<typeof saleInput>): numb
       p.businessDate, subtotal, p.discountPaisa, total, p.note ?? null, previous, p.receivedPaisa, Date.now())
     let cogs = 0
     p.lines.forEach((l, i) => {
-      const { label, onHand, cost } = costs[i]!
-      if (cost === null) throw new DomainError('OUT_OF_STOCK', `Only ${onHand} of ${label} in stock`)
+      const { label, onHand, cost: average } = costs[i]!
+      if (average === null) throw new DomainError('OUT_OF_STOCK', `Only ${onHand} of ${label} in stock`)
+      const cost = keepCosts?.[i] ?? average
       if (one<{ a: number }>(db, 'SELECT archived a FROM items WHERE id = ?', l.itemId).a)
         throw new DomainError('ARCHIVED', `${label} is archived`)
       run(db, `INSERT INTO sale_lines (sale_id, item_id, label_snapshot, qty, unit_price_paisa, line_total_paisa, cogs_paisa)
@@ -67,6 +69,7 @@ export function voidSale(db: Database, input: z.input<typeof documentVoidInput>)
   const p = documentVoidInput.parse(input)
   write(db, () => {
     assertPosted(db, 'sales', p.id)
+    assertNotBilled(db, 'sales', p.id)
     if (sum(db, `SELECT count(*) FROM sale_returns WHERE sale_id = ? AND status = 'posted'`, p.id)) throw new DomainError('SALE_HAS_RETURNS')
     const sale = one<{ customer: number; w: number; total: number }>(db,
       'SELECT s.customer_id customer, c.is_walk_in w, s.total_paisa total FROM sales s JOIN customers c ON c.id = s.customer_id WHERE s.id = ?', p.id)

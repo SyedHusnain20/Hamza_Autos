@@ -19,6 +19,8 @@ import { createPurchase, getPurchase, listPurchases, voidPurchase } from './serv
 import { createAdjustment, listAdjustments, voidAdjustment } from './services/adjustments'
 import { createPurchaseReturn, createSaleReturn, previewSaleReturn, voidPurchaseReturn, voidSaleReturn } from './services/returns'
 import { billHtml } from './services/bill'
+import { addEntry, deleteEntry, deleteKhataPayment, editEntry, editKhataPayment, listUnbilled } from './services/khata'
+import { generateBill, getBill, listBills, previewBill, restoreBill } from './services/partyBills'
 import { createPayment, partyPayments, voidPayment } from './services/payments'
 import { statementHtml } from './services/statement'
 import { archiveParty, assertNotWalkIn, getParty, listParties, updateParty } from './services/parties'
@@ -179,6 +181,17 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'bills.print': async ({ id }) => { await printer.print(bill(id)); return null },
     'bills.pdf': ({ id }) => printer.pdf(bill(id), `${getSale(db, id).docNo}.pdf`),
     'bills.png': async ({ id }) => { await printer.png(bill(id)); return null },
+    'khata.unbilled': ({ type, partyId }) => listUnbilled(db, type, partyId),
+    'khata.add': (p) => ({ id: addEntry(db, p) }),
+    'khata.edit': (p) => ({ id: editEntry(db, p) }),
+    'khata.delete': (p) => { deleteEntry(db, p); return null },
+    'khata.editPayment': (p) => ({ id: editKhataPayment(db, p) }),
+    'khata.deletePayment': ({ id }) => { deleteKhataPayment(db, id); return null },
+    'partyBills.preview': (p) => previewBill(db, p),
+    'partyBills.generate': (p) => ({ id: generateBill(db, p) }),
+    'partyBills.restore': (p) => { restoreBill(db, p); return null },
+    'partyBills.list': (p) => listBills(db, p),
+    'partyBills.get': (p) => getBill(db, p),
     'expenseCategories.list': () => listCategories(db),
     'expenseCategories.create': ({ name }) => ({ id: createCategory(db, name) }),
     'expenseCategories.rename': ({ id, name }) => { renameCategory(db, id, name); return null },

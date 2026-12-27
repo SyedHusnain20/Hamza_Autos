@@ -2,11 +2,12 @@ import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
 import type { Dashboard, Day, ExpenseCategory, ProfitAndLoss } from './ledger'
+import type { BillDetail, BillPreview, BillRow, Unbilled } from './khata'
 import type { AdjustmentRow, ItemDetail, ItemMovement, ItemRow, Master } from './items'
 import type { PartyDetail, PartyPayment, PartyRow } from './parties'
 import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
 import type { SaleDetail, SaleRow } from './sales'
-import { adjustmentInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput, saleReturnInput, purchaseReturnInput, adjustmentReason } from './schemas/documents'
+import { adjustmentInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput, saleReturnInput, purchaseReturnInput, adjustmentReason, billFilter, billInput, billSelection, entryInput, entryRef, entryUpdate, khataPaymentUpdate, partyRef } from './schemas/documents'
 
 const password = z.string().min(6, 'Use at least 6 characters').max(100)
 const folder = z.string().trim().max(400)
@@ -94,6 +95,17 @@ export const inputs = {
   'bills.print': z.strictObject({ id }),
   'bills.pdf': z.strictObject({ id }),
   'bills.png': z.strictObject({ id }),
+  'khata.unbilled': partyRef,
+  'khata.add': entryInput,
+  'khata.edit': entryUpdate,
+  'khata.delete': entryRef,
+  'khata.editPayment': khataPaymentUpdate,
+  'khata.deletePayment': z.strictObject({ id }),
+  'partyBills.preview': billSelection,
+  'partyBills.generate': billInput,
+  'partyBills.restore': entryRef,
+  'partyBills.list': billFilter,
+  'partyBills.get': entryRef,
   'expenseCategories.list': z.undefined(),
   'expenseCategories.create': z.strictObject({ name: masterName }),
   'expenseCategories.rename': z.strictObject({ id, name: masterName }),
@@ -171,6 +183,17 @@ export interface Outputs {
   'bills.print': null
   'bills.pdf': string | null
   'bills.png': null
+  'khata.unbilled': Unbilled
+  'khata.add': { id: number }
+  'khata.edit': { id: number }
+  'khata.delete': null
+  'khata.editPayment': { id: number }
+  'khata.deletePayment': null
+  'partyBills.preview': BillPreview
+  'partyBills.generate': { id: number }
+  'partyBills.restore': null
+  'partyBills.list': BillRow[]
+  'partyBills.get': BillDetail
   'expenseCategories.list': ExpenseCategory[]
   'expenseCategories.create': { id: number }
   'expenseCategories.rename': null

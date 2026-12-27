@@ -7,7 +7,7 @@ import { proportionalShare } from './costing'
 import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
 import { partyBalance, type PartyType } from './ledger'
-import { assertPosted, insertPayment, markVoided } from './payments'
+import { assertNotBilled, assertPosted, insertPayment, markVoided } from './payments'
 import { move, takeOut } from './stock'
 
 interface Line { item_id: number; qty: number; price: number; cogs: number; returned: number; returnedCogs: number }
@@ -84,6 +84,11 @@ export function createSaleReturn(db: Database, input: z.input<typeof saleReturnI
         amountPaisa: wanted, method: 'cash', businessDate: p.businessDate, saleId: p.saleId })
       run(db, 'UPDATE payments SET sale_return_id = ? WHERE id = ?', id, refund)
     }
+    // A named customer's return, and its cash, wait on his profile for the next bill
+    if (sale.w !== 1) {
+      run(db, 'UPDATE sale_returns SET on_khata = 1 WHERE id = ?', id)
+      run(db, 'UPDATE payments SET on_khata = 1 WHERE sale_return_id = ?', id)
+    }
     showKhata(db, 'customer', sale.customer)
     return id
   })
@@ -94,6 +99,7 @@ export function voidSaleReturn(db: Database, input: z.input<typeof voidInput>): 
   const { id, reason } = voidInput.parse(input)
   write(db, () => {
     assertPosted(db, 'sale_returns', id)
+    assertNotBilled(db, 'sale_returns', id)
     for (const l of all<{ sale_line_id: number; item_id: number; qty: number; cogs_paisa: number }>(db,
       'SELECT sale_line_id, item_id, qty, cogs_paisa FROM sale_return_lines WHERE sale_return_id = ?', id)) {
       takeOut(db, l.item_id, l.qty, l.cogs_paisa, 'sale_return_void', 'sale_returns', id)
@@ -128,7 +134,7 @@ export function createPurchaseReturn(db: Database, input: z.input<typeof purchas
       takeOut(db, l.item_id, r.qty, value, 'purchase_return', 'purchase_returns', id)
       total = safe(total + value)
     }
-    run(db, 'UPDATE purchase_returns SET total_paisa = ? WHERE id = ?', total, id)
+    run(db, 'UPDATE purchase_returns SET total_paisa = ?, on_khata = 1 WHERE id = ?', total, id)
     showKhata(db, 'supplier', supplierOfReturn(db, id))
     return id
   })
@@ -138,6 +144,7 @@ export function voidPurchaseReturn(db: Database, input: z.input<typeof voidInput
   const { id, reason } = voidInput.parse(input)
   write(db, () => {
     assertPosted(db, 'purchase_returns', id)
+    assertNotBilled(db, 'purchase_returns', id)
     // Put back exactly the value the return removed, which may be less than its price
     for (const m of all<{ item_id: number; qty: number; value: number }>(db, `SELECT item_id, qty_delta qty, value_delta_paisa value
       FROM stock_movements WHERE movement_type = 'purchase_return' AND ref_id = ?`, id))

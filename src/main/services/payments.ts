@@ -30,6 +30,20 @@ export function assertPosted(db: Database, table: string, id: number) {
   if (one<{ status: string }>(db, `SELECT status FROM ${table} WHERE id = ?`, id).status === 'voided') throw new DomainError('ALREADY_VOIDED')
 }
 
+const BILLED = {
+  sales: 'customer', sale_returns: 'customer', purchases: 'supplier', purchase_returns: 'supplier'
+} as const
+
+/** A row on a bill is locked until the bill is restored. */
+export function assertNotBilled(db: Database, table: keyof typeof BILLED | 'payments', id: number) {
+  const parties = table === 'payments' ? (['customer', 'supplier'] as const) : [BILLED[table]]
+  for (const party of parties) {
+    const billNo = db.prepare(`SELECT b.doc_no FROM ${table} x JOIN ${party}_bills b ON b.id = x.${party}_bill_id WHERE x.id = ?`)
+      .pluck().get(id) as string | undefined
+    if (billNo) throw new DomainError('ON_A_BILL', `This is on bill ${billNo}. Restore the bill first.`)
+  }
+}
+
 /** Money still held against a sale (received less refunded) or a purchase (paid less refunded). */
 export const netPaid = (db: Database, column: 'sale_id' | 'purchase_id', id: number) =>
   sum(db, `SELECT sum(CASE direction WHEN ? THEN amount_paisa ELSE -amount_paisa END) FROM payments
@@ -53,7 +67,10 @@ export function createPayment(db: Database, input: z.input<typeof paymentInput>)
       const s = one<{ s: number; status: string }>(db, 'SELECT supplier_id s, status FROM purchases WHERE id = ?', p.purchaseId)
       if (p.partyType !== 'supplier' || s.s !== p.partyId || s.status !== 'posted') throw new DomainError('LINK_MISMATCH')
     }
-    return insertPayment(db, p)
+    const id = insertPayment(db, p)
+    // Entered on a profile, not with a sale or purchase: it waits there to be billed
+    if (p.saleId === undefined && p.purchaseId === undefined) run(db, 'UPDATE payments SET on_khata = 1 WHERE id = ?', id)
+    return id
   })
 }
 
@@ -64,6 +81,7 @@ export function voidPayment(db: Database, input: z.input<typeof voidInput>): voi
     if (p.status === 'voided') throw new DomainError('ALREADY_VOIDED')
     if (p.c !== null && isWalkIn(db, p.c)) throw new DomainError('WALK_IN_NO_PAYMENT')
     if (p.r !== null) throw new DomainError('REFUND_OF_RETURN', 'This refund belongs to a sale return. Void the return instead.')
+    assertNotBilled(db, 'payments', id)
     markVoided(db, 'payments', id, reason)
     const [type, party] = p.c !== null ? ['customer', p.c] as const : ['supplier', p.s!] as const
     // Money must never sit on a hidden record

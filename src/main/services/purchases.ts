@@ -8,7 +8,7 @@ import { documentVoidInput, purchaseInput } from '../../shared/schemas/documents
 import { assertEntryDate } from './dates'
 import { all, nextDocNo, one, run, sum, write } from './db'
 import { partyBalance } from './ledger'
-import { assertPosted, insertPayment, markVoided, netPaid } from './payments'
+import { assertNotBilled, assertPosted, insertPayment, markVoided, netPaid } from './payments'
 import { move, stockOf, takeOut } from './stock'
 
 export function createPurchase(db: Database, input: z.input<typeof purchaseInput>): number {
@@ -37,15 +37,18 @@ export function createPurchase(db: Database, input: z.input<typeof purchaseInput
 /**
  * Same rules as a sale void: returns first, then refund or keep the money paid.
  * Money paid above the purchase went against older dues (or became an advance), so it is never refunded.
+ *
+ * The stock value taken out is the line total, except for an edited entry (stock_paisa) or while one is being edited (removedPaisa).
  */
-export function voidPurchase(db: Database, input: z.input<typeof documentVoidInput>): void {
+export function voidPurchase(db: Database, input: z.input<typeof documentVoidInput>, removedPaisa?: number): void {
   const p = documentVoidInput.parse(input)
   write(db, () => {
     assertPosted(db, 'purchases', p.id)
+    assertNotBilled(db, 'purchases', p.id)
     if (sum(db, `SELECT count(*) FROM purchase_returns WHERE purchase_id = ? AND status = 'posted'`, p.id))
       throw new DomainError('PURCHASE_HAS_RETURNS')
-    const { supplier, total } = one<{ supplier: number; total: number }>(db,
-      'SELECT supplier_id supplier, total_paisa total FROM purchases WHERE id = ?', p.id)
+    const { supplier, total, stands } = one<{ supplier: number; total: number; stands: number | null }>(db,
+      'SELECT supplier_id supplier, total_paisa total, stock_paisa stands FROM purchases WHERE id = ?', p.id)
     const held = netPaid(db, 'purchase_id', p.id)
     if (held > 0 && total > 0) {
       if (p.payment === undefined) throw new DomainError('PURCHASE_HAS_PAYMENT', 'Choose a refund or keep the money as advance')
@@ -54,7 +57,7 @@ export function voidPurchase(db: Database, input: z.input<typeof documentVoidInp
     }
     for (const l of all<{ item_id: number; qty: number; line_total_paisa: number }>(db,
       'SELECT item_id, qty, line_total_paisa FROM purchase_lines WHERE purchase_id = ?', p.id))
-      takeOut(db, l.item_id, l.qty, l.line_total_paisa, 'purchase_void', 'purchases', p.id)
+      takeOut(db, l.item_id, l.qty, removedPaisa ?? stands ?? l.line_total_paisa, 'purchase_void', 'purchases', p.id)
     markVoided(db, 'purchases', p.id, p.reason)
     // An archived supplier who now has a balance must show up in the list again
     if (partyBalance(db, 'supplier', supplier) !== 0) run(db, 'UPDATE suppliers SET archived = 0 WHERE id = ?', supplier)

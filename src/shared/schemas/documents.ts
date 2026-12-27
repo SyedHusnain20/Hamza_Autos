@@ -64,6 +64,25 @@ export const salePreviewInput = z.strictObject({ lines: z.array(z.strictObject({
 
 export const voidInput = z.strictObject({ id, reason })
 
+const partyType = z.enum(['customer', 'supplier'])
+const entryFields = {
+  type: partyType, itemId: id, qty, pricePaisa: money, businessDate: date, note,
+  /** The supplier's own bill number. Ignored for customers. */
+  supplierBillNo: z.string().trim().max(40).optional(),
+  /** Set after the user confirms that an identical entry is wanted. */
+  allowDuplicate: z.boolean().default(false)
+}
+export const entryInput = z.strictObject({ partyId: id, ...entryFields })
+export const entryUpdate = z.strictObject({ id, ...entryFields })
+export const entryRef = z.strictObject({ type: partyType, id })
+export const khataPaymentUpdate = z.strictObject({ id, amountPaisa: money.min(1), method, businessDate: date, note })
+export const partyRef = z.strictObject({ type: partyType, partyId: id })
+const ids = z.array(id).max(5000)
+export const billSelection = z.strictObject({ type: partyType, partyId: id, entryIds: ids, returnIds: ids, paymentIds: ids })
+export const billInput = z.strictObject({ ...billSelection.shape, allowDuplicate: z.boolean().default(false) })
+export const billFilter = z.strictObject({ type: partyType.optional(), partyId: id.optional() })
+  .refine((f) => f.partyId === undefined || f.type !== undefined, 'Say whether this is a customer or a supplier')
+
 /** For sales and purchases that have money against them: the user chooses what happens to it. */
 export const documentVoidInput = z.strictObject({
   id, reason, payment: z.enum(['refund', 'keep']).optional(), refundMethod: method.default('cash'), businessDate: date.optional()
