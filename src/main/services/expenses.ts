@@ -1,6 +1,5 @@
 import type { Database } from 'better-sqlite3'
 import type { z } from 'zod'
-import { DomainError } from '../../shared/errors'
 import type { ExpenseCategory, ExpenseFilter, ExpenseRow } from '../../shared/ledger'
 import { expenseInput, voidInput } from '../../shared/schemas/documents'
 import { assertEntryDate } from './dates'
@@ -12,8 +11,7 @@ export function createExpense(db: Database, input: z.input<typeof expenseInput>)
   const p = expenseInput.parse(input)
   return write(db, () => {
     assertEntryDate(db, p.businessDate)
-    const category = one<{ name: string; a: number }>(db, 'SELECT name, archived a FROM expense_categories WHERE id = ?', p.categoryId)
-    if (category.a) throw new DomainError('ARCHIVED', `The category ${category.name} is archived. Restore it first.`)
+    one(db, 'SELECT id FROM expense_categories WHERE id = ?', p.categoryId)
     return run(db, `INSERT INTO expenses (doc_no, category_id, amount_paisa, method, business_date, note, created_at)
       VALUES (?,?,?,?,?,?,?)`, nextDocNo(db, 'expense'), p.categoryId, p.amountPaisa, p.method, p.businessDate, p.note ?? null, Date.now())
   })
@@ -37,10 +35,8 @@ export function listExpenses(db: Database, f: ExpenseFilter): ExpenseRow[] {
 }
 
 // The categories table has no created_at, so it has its own functions rather than joining the masters
-export const listCategories = (db: Database): ExpenseCategory[] =>
-  all<Omit<ExpenseCategory, 'archived'> & { archived: number }>(db,
-    'SELECT id, name, archived FROM expense_categories ORDER BY name COLLATE NOCASE')
-    .map((c) => ({ ...c, archived: c.archived === 1 }))
+export const listCategories = (db: Database) =>
+  all<ExpenseCategory>(db, 'SELECT id, name FROM expense_categories ORDER BY name COLLATE NOCASE')
 
 export function createCategory(db: Database, name: string): number {
   return unique('NAME_DUPLICATE', () => run(db, 'INSERT INTO expense_categories (name) VALUES (?)', name.trim().replace(/\s+/g, ' ')))
@@ -51,9 +47,4 @@ export function renameCategory(db: Database, id: number, name: string): void {
     one(db, 'SELECT id FROM expense_categories WHERE id = ?', id)
     run(db, 'UPDATE expense_categories SET name = ? WHERE id = ?', name.trim().replace(/\s+/g, ' '), id)
   })
-}
-
-export function archiveCategory(db: Database, id: number, archived: boolean): void {
-  one(db, 'SELECT id FROM expense_categories WHERE id = ?', id)
-  run(db, 'UPDATE expense_categories SET archived = ? WHERE id = ?', archived ? 1 : 0, id)
 }

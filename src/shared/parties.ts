@@ -7,9 +7,11 @@ export interface PartyDetail {
   openingBalancePaisa: number; balancePaisa: number; archived: boolean
 }
 
-export interface PaymentRow {
-  id: number; docNo: string; date: string; direction: 'in' | 'out'; partyType: PartyType; party: string
-  amountPaisa: number; method: 'cash' | 'bank' | 'wallet'; note: string; voided: number; bill: string | null; ofReturn: number; walkIn: number
+export interface PartyPayment {
+  id: number; docNo: string; date: string; direction: 'in' | 'out'
+  amountPaisa: number; method: 'cash' | 'bank' | 'wallet'; note: string
+  /** The sale or purchase the money was taken or given with, if any. */
+  source: string; ofReturn: boolean
 }
 export const ENTRY: Record<PartyType, Record<string, string>> = {
   supplier: { PU: 'Purchase', PV: 'Paid', RC: 'Refund received', PR: 'Returned goods' },

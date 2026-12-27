@@ -2,19 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import type { Status } from '../../shared/ipc'
 import { ErrorBoundary } from '../ui'
 import { DashboardScreen } from './DashboardScreen'
-import { ExpensesScreen } from './expenses/ExpensesScreen'
 import { LedgerScreen } from './ledger/LedgerScreen'
 import { ItemsScreen } from './items/ItemsScreen'
 import { PurchasesScreen } from './purchases/PurchasesScreen'
 import { PartiesScreen } from './parties/PartiesScreen'
-import { PaymentsScreen } from './payments/PaymentsScreen'
 import { SalesScreen } from './sales/SalesScreen'
 import { SettingsScreen } from './SettingsScreen'
 
 // Each screen names the roadmap phase that builds it
 const SCREENS = [
   ['dashboard', 'Dashboard', 9], ['sales', 'Sales', 7], ['purchases', 'Purchases', 6], ['items', 'Items', 5],
-  ['customers', 'Customers', 7], ['suppliers', 'Suppliers', 6], ['payments', 'Payments', 8], ['expenses', 'Expenses', 9],
+  ['customers', 'Customers', 7], ['suppliers', 'Suppliers', 6],
   ['ledger', 'Daily ledger', 9], ['reports', 'Reports', 11], ['settings', 'Settings', 0]
 ] as const
 
@@ -85,9 +83,7 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
               : id === 'suppliers' ? <PartiesScreen type="supplier" />
               : id === 'customers' ? <PartiesScreen type="customer" />
               : id === 'sales' ? <SalesScreen />
-              : id === 'payments' ? <PaymentsScreen />
               : id === 'dashboard' ? <DashboardScreen />
-              : id === 'expenses' ? <ExpensesScreen />
               : id === 'ledger' ? <LedgerScreen />
               : <p>This screen is built in Phase {phase}.</p>}
           </ErrorBoundary>

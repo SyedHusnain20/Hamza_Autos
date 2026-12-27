@@ -1,26 +1,37 @@
 import { useEffect, useState } from 'react'
 import { formatMoney } from '../../../shared/money'
-import { ENTRY, type PartyDetail, PartyRow, PartyType } from '../../../shared/parties'
+import { ENTRY, type PartyDetail, PartyPayment, PartyRow, PartyType } from '../../../shared/parties'
 import type { Statement } from '../../../shared/purchases'
 import { businessDate } from '../../../shared/time'
 import { Button, call, useAction, useToast } from '../../ui'
 import { INPUT, balanceText } from '../purchases/common'
 import { PartyForm } from './PartyForm'
+import { PaymentHistory } from './PaymentHistory'
+import { PaymentPanel } from './PaymentPanel'
 
 function Khata({ type, id, onBack }: { type: PartyType; id: number; onBack: () => void }) {
-  const [data, setData] = useState<{ party: PartyDetail; statement: Statement }>()
+  const [data, setData] = useState<{ party: PartyDetail; payments: PartyPayment[] }>()
+  const [statement, setStatement] = useState<Statement>()
   const [editing, setEditing] = useState(false)
   const [range, setRange] = useState({ from: '', to: '' })
+  // Bumped after any change, so the balance and lists are read again
+  const [changes, setChanges] = useState(0)
   const toast = useToast()
   const { busy, run } = useAction()
   const dates = { ...(range.from && { from: range.from }), ...(range.to && { to: range.to }) }
   const doc = { type, id, ...dates }
-  const load = async () => setData({ party: await call(`${type}s.get`, { id }), statement: await call(`${type}s.statement`, { id, ...dates }) })
-  useEffect(() => { load().catch((e: Error) => toast(e.message, true)) }, [id, range])
-  if (!data) return null
-  const { party, statement } = data
+  const reload = () => setChanges((n) => n + 1)
+  const failed = (e: Error) => toast(e.message, true)
+  // Loaded apart from the statement: a wrong date range must never leave an old balance on screen
+  useEffect(() => {
+    Promise.all([call(`${type}s.get`, { id }), call('payments.ofParty', { type, id })])
+      .then(([party, payments]) => setData({ party, payments }), failed)
+  }, [id, changes])
+  useEffect(() => { call(`${type}s.statement`, { id, ...dates }).then(setStatement, failed) }, [id, range, changes])
+  if (!data || !statement) return null
+  const { party, payments } = data
   if (editing) return <PartyForm type={type} party={party} onCancel={() => setEditing(false)}
-    onSaved={() => { setEditing(false); void load() }} />
+    onSaved={() => { setEditing(false); reload() }} />
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -32,10 +43,13 @@ function Khata({ type, id, onBack }: { type: PartyType; id: number; onBack: () =
         <Button plain onClick={() => setEditing(true)}>Edit</Button>
         <Button plain onClick={() => void run(async () => {
           await call(`${type}s.archive`, { id, archived: !party.archived })
-          await load()
+          reload()
         }, party.archived ? 'Restored' : 'Archived')}>{party.archived ? 'Restore' : 'Archive'}</Button>
         <Button plain onClick={onBack}>Back to {type}s</Button>
       </div>
+      <PaymentPanel type={type} party={party} onSaved={reload} />
+      <PaymentHistory type={type} payments={payments} onDeleted={reload} />
+      <h2 className="text-lg font-semibold">Statement</h2>
       <div className="flex flex-wrap items-end gap-2">
         {(['from', 'to'] as const).map((k) => <label key={k}>{k === 'from' ? 'From' : 'To'} <input type="date" className={INPUT} value={range[k]}
           onChange={(e) => setRange({ ...range, [k]: e.target.value })} /></label>)}

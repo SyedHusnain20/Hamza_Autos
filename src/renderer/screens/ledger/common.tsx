@@ -7,8 +7,8 @@ export const METHOD_NAMES = { cash: 'Cash', bank: 'Bank', wallet: 'Wallet' } as 
 export interface Column<T> { head: string; cell: (row: T) => ReactNode; right?: boolean }
 
 /** A titled list from the day book. Voided rows stay, marked, and are greyed. */
-export function Listing<T extends { docNo: string; voided: boolean }>({ title, rows, columns }:
-  { title: string; rows: T[]; columns: Column<T>[] }) {
+export function Listing<T extends { docNo: string; voided: boolean }>({ title, rows, columns, onVoid }:
+  { title: string; rows: T[]; columns: Column<T>[]; onVoid?: (row: T) => void }) {
   const side = (c: Column<T>) => (c.right ? 'px-2 text-right' : 'px-2')
   return (
     <section aria-label={title}>
@@ -22,7 +22,8 @@ export function Listing<T extends { docNo: string; voided: boolean }>({ title, r
             {rows.map((r) => (
               <tr key={r.docNo} className={`border-b border-rule ${r.voided ? 'opacity-60' : ''}`}>
                 <td className="py-1.5">{r.docNo}</td>{columns.map((c) => <td key={c.head} className={side(c)}>{c.cell(r)}</td>)}
-                <td className="text-right text-cover">{r.voided ? 'VOID' : ''}</td>
+                <td className="text-right">{r.voided ? <span className="text-cover">VOID</span>
+                  : onVoid && <button type="button" className="underline" aria-label={`Void ${r.docNo}`} onClick={() => onVoid(r)}>Void</button>}</td>
               </tr>
             ))}
           </tbody>

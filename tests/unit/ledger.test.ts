@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createAdjustment } from '../../src/main/services/adjustments'
 import { getDashboard, getDay } from '../../src/main/services/daybook'
 import {
-  archiveCategory, createCategory, createExpense, listExpenses, renameCategory, voidExpense
+  createCategory, createExpense, listCategories, listExpenses, renameCategory, voidExpense
 } from '../../src/main/services/expenses'
 import { profitAndLoss } from '../../src/main/services/ledger'
 import { createPayment, voidPayment } from '../../src/main/services/payments'
@@ -141,16 +141,27 @@ test('the day in Pakistan starts at 19:00 UTC', () => {
 })
 
 
-test('expense categories: add, rename, archive; an archived one takes no expense', () => {
+test('an expense belongs to its own day, lowers only the second profit figure, and voiding restores it', () => {
+  const s = open()
+  const a = s.item('A', 5, rs(100))
+  createSale(s.db, { customerId: s.customer, businessDate: D, lines: [{ itemId: a, qty: 1, unitPricePaisa: rs(150) }] })
+  spend(s, 20)
+  expect(getDay(s.db, D).totals).toMatchObject({ grossProfit: rs(50), expenses: rs(20), netProfit: rs(30) })
+  expect(getDay(s.db, NEXT)).toMatchObject({ expenses: [], totals: { expenses: 0, netProfit: 0 } })
+  // The day book carries the id that its Void button needs
+  voidExpense(s.db, { id: getDay(s.db, D).expenses[0]!.id, reason: 'x' })
+  expect(getDay(s.db, D).totals).toMatchObject({ grossProfit: rs(50), expenses: 0, netProfit: rs(50) })
+})
+
+test('expense categories: add and rename; one archived before archiving was removed works again', () => {
   const s = open()
   const tea = createCategory(s.db, '  Tea   and food ')
   expect(() => createCategory(s.db, 'tea and food')).toThrowError(expect.objectContaining({ code: 'NAME_DUPLICATE' }))
   expect(() => renameCategory(s.db, tea, 'RENT')).toThrowError(expect.objectContaining({ code: 'NAME_DUPLICATE' }))
-  createExpense(s.db, { categoryId: tea, amountPaisa: rs(5), method: 'cash', businessDate: D, note: 'cups' })
+  s.db.prepare('UPDATE expense_categories SET archived = 1 WHERE id = ?').run(tea)
   renameCategory(s.db, tea, 'Refreshments')
-  archiveCategory(s.db, tea, true)
-  expect(() => createExpense(s.db, { categoryId: tea, amountPaisa: 1, method: 'cash', businessDate: D }))
-    .toThrowError(expect.objectContaining({ code: 'ARCHIVED' }))
+  expect(listCategories(s.db).map((c) => c.name)).toContain('Refreshments')
+  createExpense(s.db, { categoryId: tea, amountPaisa: rs(5), method: 'cash', businessDate: D, note: 'cups' })
   expect(listExpenses(s.db, { text: 'cups' })).toMatchObject([{ docNo: 'EX-000001', category: 'Refreshments', amountPaisa: rs(5) }])
 })
 

@@ -14,12 +14,12 @@ import { archiveItem, deleteItem, getItem, itemMovements, listItems, updateItem 
 import { archiveMaster, createItem, createMaster, createParty, listMasters, renameMaster } from './services/masters'
 import { profitAndLoss, statement } from './services/ledger'
 import { getDashboard, getDay } from './services/daybook'
-import { archiveCategory, createCategory, createExpense, listCategories, listExpenses, renameCategory, voidExpense } from './services/expenses'
+import { createCategory, createExpense, listCategories, renameCategory, voidExpense } from './services/expenses'
 import { createPurchase, getPurchase, listPurchases, voidPurchase } from './services/purchases'
 import { createAdjustment, listAdjustments, voidAdjustment } from './services/adjustments'
 import { createPurchaseReturn, createSaleReturn, previewSaleReturn, voidPurchaseReturn, voidSaleReturn } from './services/returns'
 import { billHtml } from './services/bill'
-import { createPayment, listPayments, voidPayment } from './services/payments'
+import { createPayment, partyPayments, voidPayment } from './services/payments'
 import { statementHtml } from './services/statement'
 import { archiveParty, assertNotWalkIn, getParty, listParties, updateParty } from './services/parties'
 import { costLines, createSale, getSale, listSales, voidSale } from './services/sales'
@@ -96,7 +96,7 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     statementHtml(type, getParty(db, type, id), statement(db, type, id, from, to), readSettings(db), from, to)
 
   const handlers: Handlers = {
-    'payments.list': ({ text }) => listPayments(db, text),
+    'payments.ofParty': ({ type, id }) => partyPayments(db, type, id),
     'payments.create': (p) => ({ id: createPayment(db, p) }),
     'payments.void': (p) => { voidPayment(db, p); return null },
     'statements.print': async (r) => { await printer.print(sheet(r)); return null },
@@ -182,8 +182,6 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'expenseCategories.list': () => listCategories(db),
     'expenseCategories.create': ({ name }) => ({ id: createCategory(db, name) }),
     'expenseCategories.rename': ({ id, name }) => { renameCategory(db, id, name); return null },
-    'expenseCategories.archive': ({ id, archived }) => { archiveCategory(db, id, archived); return null },
-    'expenses.list': (filter) => listExpenses(db, filter),
     'expenses.create': (p) => ({ id: createExpense(db, p) }),
     'expenses.void': (p) => { voidExpense(db, p); return null },
     'ledger.day': ({ date }) => getDay(db, date),

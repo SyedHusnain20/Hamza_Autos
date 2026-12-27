@@ -4,7 +4,7 @@ import { DomainError } from '../../shared/errors'
 import { paymentInput, voidInput } from '../../shared/schemas/documents'
 import { assertEntryDate } from './dates'
 import { partyBalance } from './ledger'
-import type { PaymentRow } from '../../shared/parties'
+import type { PartyPayment, PartyType } from '../../shared/parties'
 import { all, audit, nextDocNo, one, run, sum, write } from './db'
 
 /** Inserts a payment. Callers must already be inside write(). */
@@ -71,13 +71,12 @@ export function voidPayment(db: Database, input: z.input<typeof voidInput>): voi
   })
 }
 
-export function listPayments(db: Database, text: string): PaymentRow[] {
-  return all<PaymentRow>(db, `SELECT p.id, p.doc_no docNo, p.business_date date, p.direction,
-    CASE WHEN p.customer_id IS NULL THEN 'supplier' ELSE 'customer' END partyType, coalesce(c.name, s.name) party,
-    p.amount_paisa amountPaisa, p.method, coalesce(p.note, '') note, p.status = 'voided' voided, sa.doc_no bill,
-    p.sale_return_id IS NOT NULL ofReturn, coalesce(c.is_walk_in, 0) walkIn
-    FROM payments p LEFT JOIN customers c ON c.id = p.customer_id LEFT JOIN suppliers s ON s.id = p.supplier_id
-    LEFT JOIN sales sa ON sa.id = p.sale_id
-    WHERE instr(lower(p.doc_no || ' ' || coalesce(c.name, s.name) || ' ' || coalesce(p.note, '')), ?) > 0
-    ORDER BY p.business_date DESC, p.id DESC LIMIT 500`, text.trim().toLowerCase())
+/** One party's payments, newest first. Deleted (voided) ones are left to the day book. */
+export function partyPayments(db: Database, type: PartyType, partyId: number): PartyPayment[] {
+  return all<Omit<PartyPayment, 'ofReturn'> & { ofReturn: number }>(db, `SELECT p.id, p.doc_no docNo, p.business_date date,
+    p.direction, p.amount_paisa amountPaisa, p.method, coalesce(p.note, '') note,
+    coalesce(sa.doc_no, pu.doc_no, '') source, p.sale_return_id IS NOT NULL ofReturn
+    FROM payments p LEFT JOIN sales sa ON sa.id = p.sale_id LEFT JOIN purchases pu ON pu.id = p.purchase_id
+    WHERE p.${type}_id = ? AND p.status = 'posted' ORDER BY p.business_date DESC, p.id DESC`, partyId)
+    .map((r) => ({ ...r, ofReturn: r.ofReturn === 1 }))
 }

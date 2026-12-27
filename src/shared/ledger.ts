@@ -1,6 +1,6 @@
 export type Method = 'cash' | 'bank' | 'wallet'
 
-export interface ExpenseCategory { id: number; name: string; archived: boolean }
+export interface ExpenseCategory { id: number; name: string }
 export interface ExpenseFilter { from?: string | undefined; to?: string | undefined; text: string }
 export interface ExpenseRow {
   id: number; docNo: string; date: string; category: string; amountPaisa: number; method: Method; note: string; voided: boolean
@@ -23,7 +23,7 @@ export interface Day {
   sales: (Listed & { customer: string; walkIn: boolean; items: string; qty: number; total: number; profit: number })[]
   purchases: (Listed & { supplier: string; items: string; qty: number; total: number })[]
   payments: (Listed & { direction: 'in' | 'out'; refund: boolean; party: string; method: Method; amount: number; bill: string })[]
-  expenses: (Listed & { category: string; method: Method; amount: number; note: string })[]
+  expenses: (Listed & { id: number; category: string; method: Method; amount: number; note: string })[]
   returns: (Listed & { type: 'sale' | 'purchase'; party: string; total: number })[]
   adjustments: (Listed & { item: string; qty: number; value: number; reason: string })[]
 }

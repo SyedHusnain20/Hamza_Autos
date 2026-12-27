@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
-import type { Dashboard, Day, ExpenseCategory, ExpenseRow, ProfitAndLoss } from './ledger'
+import type { Dashboard, Day, ExpenseCategory, ProfitAndLoss } from './ledger'
 import type { AdjustmentRow, ItemDetail, ItemMovement, ItemRow, Master } from './items'
-import type { PartyDetail, PartyRow, PaymentRow } from './parties'
+import type { PartyDetail, PartyPayment, PartyRow } from './parties'
 import type { PurchaseDetail, PurchaseRow, Statement } from './purchases'
 import type { SaleDetail, SaleRow } from './sales'
 import { adjustmentInput, documentVoidInput, expenseInput, itemInput, itemUpdate, masterKind, partyInput, partyUpdate, paymentInput, purchaseInput, voidInput, saleInput, salePreviewInput, saleReturnInput, purchaseReturnInput, adjustmentReason } from './schemas/documents'
@@ -29,7 +29,7 @@ const statementRange = range.refine(ordered, 'The start date is after the end da
 const statementDoc = range.extend({ type: z.enum(['customer', 'supplier']) }).refine(ordered, 'The start date is after the end date')
 
 export const inputs = {
-  'payments.list': z.strictObject({ text: z.string().max(100) }),
+  'payments.ofParty': z.strictObject({ type: z.enum(['customer', 'supplier']), id }),
   'payments.create': paymentInput.omit({ saleId: true, purchaseId: true }),
   'payments.void': voidInput,
   'statements.print': statementDoc,
@@ -97,8 +97,6 @@ export const inputs = {
   'expenseCategories.list': z.undefined(),
   'expenseCategories.create': z.strictObject({ name: masterName }),
   'expenseCategories.rename': z.strictObject({ id, name: masterName }),
-  'expenseCategories.archive': z.strictObject({ id, archived: z.boolean() }),
-  'expenses.list': z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(), text: z.string().max(100) }),
   'expenses.create': expenseInput,
   'expenses.void': voidInput,
   'ledger.day': z.strictObject({ date: z.iso.date() }),
@@ -111,7 +109,7 @@ export interface BackupFile { path: string; name: string; folder: string }
 export interface Status { state: 'setup' | 'locked' | 'unlocked'; shopName: string; lastBackup: string; backupWarning: string }
 
 export interface Outputs {
-  'payments.list': PaymentRow[]
+  'payments.ofParty': PartyPayment[]
   'payments.create': { id: number }
   'payments.void': null
   'statements.print': null
@@ -176,8 +174,6 @@ export interface Outputs {
   'expenseCategories.list': ExpenseCategory[]
   'expenseCategories.create': { id: number }
   'expenseCategories.rename': null
-  'expenseCategories.archive': null
-  'expenses.list': ExpenseRow[]
   'expenses.create': { id: number }
   'expenses.void': null
   'ledger.day': Day

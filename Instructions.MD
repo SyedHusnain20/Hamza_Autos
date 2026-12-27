@@ -1,51 +1,64 @@
-# Auto Parts Khata: Rework Step 2 (Profit only, no money balances)
+# Auto Parts Khata: Rework Step 4 (Payments on the profile)
 
 ## What changed
 
-- **Dashboard:** Profit today (largest), Sales today, Expenses today, Profit after expenses, Customers owe us, We owe suppliers. Each tile opens its screen. Cash in hand is gone.
-- **Daily ledger > Day book:** a profit card, Counter sales and Khata sales shown separately, and lists in two columns. The Money table, Close day and "Credit given" are gone.
-- **Daily ledger > Profit:** Sales, Sale returns, Cost of pieces sold, Profit on sales, Expenses, Stock loss, Profit after expenses. The sums are the same as before.
-- **Removed:** Transfers and owner money, opening cash (setup and Settings), and the "more than the money held" warning on expenses.
-- Nothing is deleted from your database. Old transfers, opening cash and day closings stay stored but are no longer shown.
-
-**Files deleted**
-- `src/main/services/moves.ts`
-- `src/renderer/screens/ledger/MovesView.tsx`, `CloseDay.tsx`
-- `tests/unit/moves.test.ts`
+- A customer or supplier profile now has a **Make a payment** panel: type, method, date, amount, note.
+  - Customer: "Payment received". Supplier: "Payment made".
+  - "Give advance back" (supplier: "Advance received back") shows only when there is an advance.
+  - It asks once more if the amount is above the due, or the date is not today.
+- **Payment history** on the profile, with **Delete** (a reason is needed). Deleting money taken on a sale warns first.
+- A refund that belongs to a sale return has no Delete button.
+- The **Payments** page and menu item are gone.
+- Profit sums are unchanged.
 
 **Files added**
-- `docs/rework-r2-notes.md` (a copy of this file)
+- `src/renderer/screens/parties/PaymentPanel.tsx`, `PaymentHistory.tsx`
+- `tests/e2e/payments.spec.ts`
+- `docs/rework-r4-notes.md` (a copy of this file)
+
+**Files deleted**
+- `src/renderer/screens/payments/PaymentsScreen.tsx`
 
 **Files changed**
-- `src/main/`: `app-api.ts`, services `daybook`, `ledger`, `settings`, `db`
-- `src/shared/`: `ledger`, `ipc`, `channels`, `schemas/documents`
-- `src/renderer/screens/`: `DashboardScreen`, `Gate`, `SettingsScreen`, `SettingsFields`, `expenses/ExpenseForm`, `ledger/DayView`, `LedgerScreen`, `ProfitView`, `common`
-- `tests/`: unit, property and end-to-end tests
+- `src/main/`: `app-api.ts`, `services/payments.ts`
+- `src/shared/`: `parties`, `ipc`, `channels`
+- `src/renderer/screens/`: `Shell`, `parties/PartiesScreen`
+- `tests/`: `unit/payments.test.ts`, `e2e/sales.spec.ts`
 
 No migration. No new packages.
 
-**Choices I made (tell me if you want any changed)**
-- "Refunds" is two tiles, **to customers** and **from suppliers**, because one is money out and the other is money in.
-- **Khata sales** means any sale to a named customer. **Counter sales** means walk-in.
-- Changing the first day of use still asks first.
+## Choices I made (tell me if you want any changed)
 
-**Coming in Step 3:** the Add expense panel in the Day book, and the Expenses page is removed.
+- The history has a **Type** column as well as Date, Method, Amount and Source, so an advance given back cannot be mistaken for a payment. A note shows under the type.
+- **Source** shows the sale or purchase number the money came with, or "-". Bill numbers, "Unbilled" and "Earlier" come once bills exist.
+- A deleted payment leaves the profile. The day book still shows it, marked VOID.
+- There is no longer one list of all payments to search. Look on the profile, or in the day book for a date.
+- After saving, the form goes back to today and Cash.
+- The panel sits above the statement for now. The two-panel layout comes in Step 6.
 
-**Still open (needed before Step 5)**
-1. Editing a purchase price: apply the difference only to unsold pieces?
-2. Editing only a sale price: keep the old cost?
-3. Bills: "Returns" as goods value minus cash refunded, and "Advance given back" on its own line?
-4. Should item and warehouse archiving also be removed, or only customers and suppliers?
+## Still open (needed before Step 5, which is next)
 
-**Not checked**
-- Nothing was run on Windows (tests ran on Linux with Node 22). Installer and printing not checked.
+1. **Editing a purchase price** after some pieces are sold: apply the new price only to unsold pieces? Today: buy 10 at 100, sell 8, change to 120, and the 2 left cost 200 each.
+2. **Editing only a sale price:** keep the old cost? Today it can move from 200 to 300.
+3. **Bills:** "Returns" as goods value minus cash refunded, and "Advance given back" on its own line? (Needs one more column in the new bill tables.)
+
+## Not checked
+
+- I ran nothing on Windows (tests ran on Linux with Node 22). Installer and printing not checked.
 
 ## How to run
 
-In your current app, use **Settings > Back up now**, then close it.
+1. In your current app, use **Settings > Back up now**, then close it.
+2. Copy the zip contents over your project folder and replace files.
+3. Remove the old files. The list includes earlier steps' files, in case any are still there:
 
 ```powershell
-cd <new folder>
+git rm --ignore-unmatch src/renderer/screens/payments/PaymentsScreen.tsx src/renderer/screens/expenses/ExpensesScreen.tsx src/renderer/screens/expenses/ExpenseForm.tsx src/renderer/screens/expenses/Categories.tsx src/main/services/moves.ts src/renderer/screens/ledger/CloseDay.tsx src/renderer/screens/ledger/MovesView.tsx tests/unit/moves.test.ts
+```
+
+4. Start the app:
+
+```powershell
 npm ci
 npm run setup
 npm run dev
@@ -54,39 +67,46 @@ npm run dev
 ## How to test
 
 ```powershell
-npm test            # 79 pass (cash and money-entry tests were removed)
+npm test            # 82 pass
 npm run typecheck   # no errors
 npm run lint        # no errors
 npm run build
-npm run test:e2e    # 6 pass (build first)
+npm run test:e2e    # 7 pass (build first)
 ```
 
 ### Manual test on empty data
 
 ```powershell
-$env:APK_USER_DATA = "$env:TEMP\apk-r2"
+$env:APK_USER_DATA = "$env:TEMP\apk-r4"
 npm run dev
 ```
 
-Setup now asks for no opening cash.
+In setup, set **First day of use** to a week ago. Add customer **Ali** with opening balance **8000**, and supplier **Ahmed** with opening balance **100000**.
 
-1. Add the item Bearing, NSK, 6204 (no opening quantity), customer **Ali** and supplier **Ahmed**.
-2. **Purchases:** from Ahmed, 100 pieces at 1000, paid nothing.
-3. **Sales:** to Ali, 4 pieces at 1250, received nothing. Dashboard: Profit today **1,000**, Sales 5,000, Customers owe us 5,000, We owe suppliers 100,000.
-4. **Sales:** Walk-in, 1 piece at 1500, received 1500. Profit today **1,500**, Sales 6,500.
-5. **Payments:** receive 3,000 from Ali and pay Ahmed 20,000. Profit stays **1,500**. Ali owes 2,000 and you owe 80,000.
-6. **Expenses:** 200 today. Profit today stays 1,500; Profit after expenses **1,300**.
-7. **Daily ledger:** Counter sales 1,500, Khata sales 5,000, Money received 4,500, Paid to suppliers 20,000, Purchases 100,000. The Profit tab (Today) ends at 1,300.
+1. The menu has no Payments.
+2. **Customers > Ali:** "Owes us Rs. 8,000". Record **5000**. Now "Owes us Rs. 3,000".
+3. **Suppliers > Ahmed:** record **100000**. Now "Nothing due".
+4. **Daily ledger:** Money received **5,000**, Paid to suppliers **100,000**, Profit on sales **0**.
+5. **Ali:** record **4000**. It warns that Rs. 1,000 is more than is due; press **Save anyway**. Now "Advance from customer Rs. 1,000".
+6. Choose **Give advance back**, record **1000**. Now "Nothing due".
+7. In Payment history, **Delete** the 5,000 with a reason. Now "Owes us Rs. 5,000".
+8. **Daily ledger:** Money received **4,000**, and the 5,000 line says VOID.
+9. **Ali:** record **100** with yesterday's date. It warns once. It shows in yesterday's day book, not today's. Ali now owes **4,900**.
 
-When finished, close the app and run `Remove-Item Env:APK_USER_DATA`.
+When you finish:
+
+```powershell
+Remove-Item Env:APK_USER_DATA
+```
 
 ## Commit message
 
 ```
-feat(ledger): show profit only and remove money balances
+feat(parties): take payments on the profile and remove the Payments page
 
-- new dashboard tiles and day book profit card
-- split counter and khata sales
-- remove close day, transfers, owner money and opening cash
-- replace cash tests with profit tests
+Customer and supplier profiles record payments and advance refunds,
+and list them with delete.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01R7kxpCXaRPqAUBz83X3Tid
 ```

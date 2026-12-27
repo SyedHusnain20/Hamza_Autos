@@ -56,7 +56,7 @@ export function getDay(db: Database, date: string): Day {
       LEFT JOIN sales sa ON sa.id = p.sale_id LEFT JOIN purchases pu ON pu.id = p.purchase_id
       WHERE p.business_date = ? ORDER BY p.id`, date).map((r) => ({ ...r, refund: Boolean(r.refund) })),
     expenses: listExpenses(db, { from: date, to: date, text: '' }).reverse()
-      .map((e) => ({ docNo: e.docNo, category: e.category, method: e.method, amount: e.amountPaisa, note: e.note, voided: e.voided })),
+      .map((e) => ({ id: e.id, docNo: e.docNo, category: e.category, method: e.method, amount: e.amountPaisa, note: e.note, voided: e.voided })),
     returns: list<Day['returns'][number]>(`SELECT r.doc_no docNo, 'sale' type, c.name party, r.total_paisa total,
         r.status = 'voided' voided, r.created_at at FROM sale_returns r JOIN sales s ON s.id = r.sale_id
         JOIN customers c ON c.id = s.customer_id WHERE r.business_date = ?

@@ -4,7 +4,10 @@ import type { Day } from '../../../shared/ledger'
 import { formatMoney } from '../../../shared/money'
 import { businessDate } from '../../../shared/time'
 import { Button, call, useToast } from '../../ui'
+import { VoidBox } from '../VoidBox'
 import { INPUT } from '../purchases/common'
+import { Categories } from './Categories'
+import { ExpensePanel } from './ExpensePanel'
 import { Listing, METHOD_NAMES, rupees, type Column } from './common'
 
 const REASONS: Record<string, string> = ADJUSTMENT_REASONS
@@ -22,9 +25,15 @@ export function DayView() {
   const today = businessDate()
   const [date, setDate] = useState(today)
   const [day, setDay] = useState<Day>()
+  const [voiding, setVoiding] = useState<Day['expenses'][number]>()
+  const [managing, setManaging] = useState(false)
+  // Bumped after a save or void, so the chosen day is read again
+  const [changes, setChanges] = useState(0)
   const toast = useToast()
-  const load = () => call('ledger.day', { date }).then(setDay, (e: Error) => toast(e.message, true))
-  useEffect(() => { void load() }, [date])
+  useEffect(() => { call('ledger.day', { date }).then(setDay, (e: Error) => toast(e.message, true)) }, [date, changes])
+  const reload = () => setChanges((n) => n + 1)
+  // A half-finished void must not follow the user to another day
+  const go = (to: string) => { setDate(to); setVoiding(undefined) }
 
   const t = day?.totals
   const tiles = t ? [
@@ -34,13 +43,14 @@ export function DayView() {
     ['Refunds from suppliers', t.supplierRefunds]
   ] as const : []
 
+  if (managing) return <Categories onBack={() => setManaging(false)} />
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
-        <Button plain onClick={() => setDate(shift(date, -1))}>Previous day</Button>
-        <input type="date" aria-label="Day" className={INPUT} value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
-        <Button plain disabled={date >= today} onClick={() => setDate(shift(date, 1))}>Next day</Button>
-        {date !== today && <Button plain onClick={() => setDate(today)}>Today</Button>}
+        <Button plain onClick={() => go(shift(date, -1))}>Previous day</Button>
+        <input type="date" aria-label="Day" className={INPUT} value={date} max={today} onChange={(e) => e.target.value && go(e.target.value)} />
+        <Button plain disabled={date >= today} onClick={() => go(shift(date, 1))}>Next day</Button>
+        {date !== today && <Button plain onClick={() => go(today)}>Today</Button>}
       </div>
       {/* Nothing is shown until the chosen date has loaded, so figures never sit under the wrong date */}
       {day && day.date === date && (
@@ -63,9 +73,20 @@ export function DayView() {
               </li>
             ))}
           </ul>
+          {!day.beforeGoLive && <ExpensePanel date={date} onSaved={reload} onManage={() => setManaging(true)} />}
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <div className="min-w-0 space-y-6">
-              <Listing title="Expenses" rows={day.expenses} columns={[
+              {voiding && (
+                <VoidBox key={voiding.id} action="Void this expense" done="Expense voided" onCancel={() => setVoiding(undefined)}
+                  onVoid={async (reason) => {
+                    await call('expenses.void', { id: voiding.id, reason })
+                    setVoiding(undefined)
+                    reload()
+                  }}>
+                  <p>Void {voiding.docNo}, {rupees(voiding.amount)}, {voiding.category}?</p>
+                </VoidBox>
+              )}
+              <Listing title="Expenses" rows={day.expenses} onVoid={setVoiding} columns={[
                 { head: 'Category', cell: (r) => r.category },
                 { head: 'Note', cell: (r) => r.note },
                 { head: 'Method', cell: (r) => METHOD_NAMES[r.method] },

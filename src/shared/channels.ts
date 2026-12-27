@@ -12,9 +12,9 @@ export const CHANNELS = [
   'adjustments.create', 'adjustments.list', 'adjustments.void',
   'saleReturns.preview', 'saleReturns.create', 'saleReturns.void', 'purchaseReturns.create', 'purchaseReturns.void',
   'bills.print', 'bills.pdf', 'bills.png',
-  'payments.list', 'payments.create', 'payments.void', 'statements.print', 'statements.pdf', 'statements.png',
-  'expenseCategories.list', 'expenseCategories.create', 'expenseCategories.rename', 'expenseCategories.archive',
-  'expenses.list', 'expenses.create', 'expenses.void',
+  'payments.ofParty', 'payments.create', 'payments.void', 'statements.print', 'statements.pdf', 'statements.png',
+  'expenseCategories.list', 'expenseCategories.create', 'expenseCategories.rename',
+  'expenses.create', 'expenses.void',
   'ledger.day', 'ledger.profitAndLoss', 'dashboard.get'
 ] as const
 export type Channel = (typeof CHANNELS)[number]
