@@ -46,7 +46,7 @@ function VoidPanel({ purchase, onDone, onCancel }: { purchase: PurchaseDetail; o
   )
 }
 
-export function PurchaseView({ id, onBack, backLabel = 'Back to purchases' }: { id: number; onBack: () => void; backLabel?: string }) {
+export function PurchaseView({ id, onBack, backLabel }: { id: number; onBack: () => void; backLabel: string }) {
   const [p, setPurchase] = useState<PurchaseDetail>()
   const [voiding, setVoiding] = useState(false)
   const [returning, setReturning] = useState(false)

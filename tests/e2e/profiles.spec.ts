@@ -235,7 +235,7 @@ test('supplier and customer profiles: add, twin, edit, delete, pay, return, bill
   await expect(page.getByText('Bill CB-000002 created')).toBeVisible()
   await page.getByRole('button', { name: 'Back to profile' }).click()
 
-  // ---- A record from the Sales page is an earlier record here, and opens its old view
+  // ---- A sale that is not a khata entry is an earlier record here, and opens its old view
   await page.evaluate(async (today) => {
     const api = (window as unknown as { api: { call: (c: string, i: unknown) => Promise<unknown> } }).api
     await api.call('sales.create', { customerId: 2, businessDate: today, lines: [{ itemId: 1, qty: 1, unitPricePaisa: 150_000 }] })

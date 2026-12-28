@@ -5,16 +5,14 @@ import { BillsScreen } from './bills/BillsScreen'
 import { DashboardScreen } from './DashboardScreen'
 import { LedgerScreen } from './ledger/LedgerScreen'
 import { ItemsScreen } from './items/ItemsScreen'
-import { PurchasesScreen } from './purchases/PurchasesScreen'
 import { PartiesScreen } from './parties/PartiesScreen'
-import { SalesScreen } from './sales/SalesScreen'
+import { CounterScreen } from './sales/CounterScreen'
 import { SettingsScreen } from './SettingsScreen'
 
 // Each screen names the roadmap phase that builds it
 const SCREENS = [
-  ['dashboard', 'Dashboard', 9], ['sales', 'Sales', 7], ['purchases', 'Purchases', 6], ['items', 'Items', 5],
-  ['customers', 'Customers', 7], ['suppliers', 'Suppliers', 6],
-  ['bills', 'Bills', 0], ['ledger', 'Daily ledger', 9], ['reports', 'Reports', 11], ['settings', 'Settings', 0]
+  ['dashboard', 'Dashboard', 9], ['customers', 'Customers', 7], ['suppliers', 'Suppliers', 6], ['counter', 'Counter sale', 0],
+  ['items', 'Items', 5], ['bills', 'Bills', 0], ['ledger', 'Daily ledger', 9], ['reports', 'Reports', 11], ['settings', 'Settings', 0]
 ] as const
 
 const current = () => SCREENS.find(([id]) => `#${id}` === location.hash) ?? SCREENS[0]
@@ -80,10 +78,9 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
           <ErrorBoundary key={id}>
             {id === 'settings' ? <SettingsScreen onChanged={onChanged} />
               : id === 'items' ? <ItemsScreen />
-              : id === 'purchases' ? <PurchasesScreen />
               : id === 'suppliers' ? <PartiesScreen type="supplier" />
               : id === 'customers' ? <PartiesScreen type="customer" />
-              : id === 'sales' ? <SalesScreen />
+              : id === 'counter' ? <CounterScreen />
               : id === 'dashboard' ? <DashboardScreen />
               : id === 'ledger' ? <LedgerScreen />
               : id === 'bills' ? <BillsScreen />

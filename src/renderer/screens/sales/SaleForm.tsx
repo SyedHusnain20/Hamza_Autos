@@ -1,30 +1,27 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { formatMoney, parseMoney } from '../../../shared/money'
-import { WALK_IN_ID, type PartyRow } from '../../../shared/parties'
+import { WALK_IN_ID } from '../../../shared/parties'
 import { businessDate } from '../../../shared/time'
 import { Button, Field, call, useAction, useToast } from '../../ui'
 import { FixStock } from '../items/FixStock'
-import { PartyForm } from '../parties/PartyForm'
-import { INPUT, balanceText, money } from '../purchases/common'
+import { QuickPurchase } from '../parties/QuickPurchase'
+import { INPUT, money } from '../purchases/common'
 import { ItemPicker } from '../purchases/ItemPicker'
-import { PurchaseForm } from '../purchases/PurchaseForm'
 
 interface Line { itemId: number; item: Stocked; label: string; stock: number; lastSold: number | null; qty: string; price: string }
 type Stocked = { id: number; name: string; company: string; code: string; qty: number }
-type Side = { kind: 'customer' } | { kind: 'purchase'; item: Stocked } | { kind: 'fix'; item: Stocked }
+type Side = { kind: 'purchase' | 'fix'; item: Stocked }
 
 const count = (l: Line) => (/^\d+$/.test(l.qty.trim()) ? Number(l.qty) : 0)
 const lineTotal = (l: Line) => (parseMoney(l.price) ?? 0) * count(l)
 const label = (i: Stocked) => `${i.name} - ${i.company} - ${i.code}`
 
+/** A counter sale: walk-in only, paid in full. Khata sales are entered on the customer's profile. */
 export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void; onCancel: () => void }) {
-  const [customers, setCustomers] = useState<PartyRow[]>([])
-  const [customerId, setCustomerId] = useState(WALK_IN_ID)
   const [date, setDate] = useState(businessDate())
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [discount, setDiscount] = useState('')
-  const [received, setReceived] = useState('')
   const [method, setMethod] = useState<'cash' | 'bank' | 'wallet'>('cash')
   const [costs, setCosts] = useState<{ of: string; values: (number | null)[] }>()
   const [side, setSide] = useState<Side>()
@@ -39,8 +36,7 @@ export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void;
   const { busy, run } = useAction()
   const fail = (e: Error) => toast(e.message, true)
 
-  const loadCustomers = async () => setCustomers(await call('customers.list'))
-  useEffect(() => { loadCustomers().catch(fail); picker.current?.focus() }, [])
+  useEffect(() => { picker.current?.focus() }, [])
 
   const cell = (key: 'qty' | 'price', itemId: number) => root.current?.querySelector<HTMLInputElement>(`[data-cell="${key}-${itemId}"]`)
   useEffect(() => {
@@ -92,9 +88,6 @@ export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void;
   const subtotal = lines.reduce((t, l) => t + lineTotal(l), 0)
   const off = parseMoney(discount.trim() || '0') ?? 0
   const total = Math.max(0, subtotal - off)
-  const walkIn = customerId === WALK_IN_ID
-  const paid = walkIn ? total : parseMoney(received.trim() || '0') ?? 0
-  const customer = customers.find((c) => c.id === customerId)
   const priced = lines.length > 0 && lines.every((l) => count(l) > 0 && parseMoney(l.price) !== null && costOf(l) !== undefined)
   const cost = priced ? lines.reduce((t, l) => t + costOf(l)!, 0) : undefined
 
@@ -109,9 +102,9 @@ export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void;
     })
     const discountPaisa = money(discount, 'Discount')
     if (discountPaisa > subtotal) throw new Error('The discount is more than the bill.')
-    const receivedPaisa = walkIn ? total : money(received, 'Received now')
     if (!dateConfirmed && date !== businessDate()) return setAskDate(true)
-    const { id } = await call('sales.create', { customerId, businessDate: date, note, lines: input, discountPaisa, receivedPaisa, method })
+    const { id } = await call('sales.create', { customerId: WALK_IN_ID, businessDate: date, note, lines: input, discountPaisa,
+      receivedPaisa: subtotal - discountPaisa, method })
     toast('Sale saved')
     onSaved(id)
   })
@@ -129,27 +122,17 @@ export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void;
 
   return (
     <>
-      {side?.kind === 'customer' && <PartyForm type="customer" onCancel={() => setSide(undefined)}
-        onSaved={(id) => void loadCustomers().then(() => { setCustomerId(id); setSide(undefined) }, fail)} />}
-      {side?.kind === 'purchase' && <PurchaseForm start={side.item} onCancel={() => setSide(undefined)}
-        onSaved={() => void refresh(side.item).catch(fail)} />}
+      {side?.kind === 'purchase' && (
+        <div className="max-w-xl rounded border border-rule bg-white p-4">
+          <QuickPurchase item={side.item} onCancel={() => setSide(undefined)} onDone={() => void refresh(side.item).catch(fail)} />
+        </div>
+      )}
       {side?.kind === 'fix' && <FixStock itemId={side.item.id} onCancel={() => setSide(undefined)}
         onDone={() => void refresh(side.item).catch(fail)} />}
       {/* Hidden, not removed, so the half-entered sale survives a quick form */}
       <div ref={root} onKeyDown={keys} className={side ? 'hidden' : 'space-y-4'}>
-        <h2 className="text-lg font-semibold">New sale</h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="block">
-            <span className="mb-1 block font-semibold">Customer</span>
-            <select aria-label="Customer" className={`${INPUT} w-64 py-2`} value={customerId}
-              onChange={(e) => { setCustomerId(Number(e.target.value)); setReceived('') }}>
-              <option value={WALK_IN_ID}>Walk-in Customer</option>
-              {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
-          <Button plain onClick={() => setSide({ kind: 'customer' })}>New customer</Button>
-          <Field label="Date" type="date" max={businessDate()} value={date} onChange={(e) => { setDate(e.target.value); setAskDate(false) }} />
-        </div>
+        <h2 className="text-lg font-semibold">New counter sale</h2>
+        <div className="w-48"><Field label="Date" type="date" max={businessDate()} value={date} onChange={(e) => { setDate(e.target.value); setAskDate(false) }} /></div>
         <ItemPicker inputRef={picker} onPick={add} selling />
         {empty && (
           <p role="alert" className="rounded border border-cover bg-amber-100 p-3">
@@ -197,17 +180,12 @@ export function SaleForm({ onSaved, onCancel }: { onSaved: (id: number) => void;
           <p className="text-xl font-semibold" data-testid="total">Total: Rs. {formatMoney(total)}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          {walkIn ? <p className="py-2">Walk-in pays in full: <b>Rs. {formatMoney(total)}</b></p>
-            : <Field label="Received now (Rs.)" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} />}
+          <p className="py-2">Walk-in pays in full: <b>Rs. {formatMoney(total)}</b></p>
           <select aria-label="Received by" className={`${INPUT} py-2`} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
             <option value="cash">Cash</option><option value="bank">Bank</option><option value="wallet">Wallet</option>
           </select>
           <div className="grow"><Field label="Note (optional, e.g. cheque number)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></div>
         </div>
-        {!walkIn && customer && (
-          <p>Now: {balanceText(customer.balancePaisa, 'customer')}. After saving: {balanceText(customer.balancePaisa + total - paid, 'customer')}.
-            {paid > total && ` Rs. ${formatMoney(paid - total)} extra goes against the old balance.`}</p>
-        )}
         {askDate && (
           <div role="alert" className="space-y-2 rounded border border-cover bg-amber-100 p-3">
             <p>The date is {date}, not today. Save the sale on that date?</p>

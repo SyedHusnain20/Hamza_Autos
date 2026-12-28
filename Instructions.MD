@@ -1,54 +1,62 @@
-# Auto Parts Khata: Rework Step 7 (Bills)
+# Auto Parts Khata: Rework Step 8 (Counter sale and final menu)
 
 ## What changed
 
-You can now open, print and restore khata bills. **It is safe to make real bills from this step.**
+The menu is now final: **Dashboard, Customers, Suppliers, Counter sale, Items, Bills, Daily ledger, Reports, Settings.** The Sales and Purchases pages are gone.
 
-- **Bill view:** items, returned goods, totals and payments. It opens after **Generate bill**, from **Bill history** and from the **Bills** page.
-- **Print A4, Save PDF, Copy as picture.** The printed bill has no cost or profit, and typed text is escaped.
-- **Return** beside each item (your answer). The return goes on the next bill. The old bill does not change.
-- **Restore bill:** asks first, then puts its rows back to unbilled. Balance, stock and profit do not move.
-- **Bills page** (new menu item) with All, Customers and Suppliers tabs.
+- **Counter sale page:** walk-in sales only. **New counter sale** takes several items, a discount, full payment, method, date and note, then opens the bill to print.
+- **List below it:** Bill, Date, Items, Total, Profit, with search and dates. A row opens the sale to print, return or void.
+- **Out of stock during a sale:** **Add purchase** (now the short supplier form) or **Fix stock**. The half-typed sale stays.
+- **Khata sales and purchases** are entered on the customer's or supplier's profile, as before.
+- **Older records** are on the profile under **Earlier records**. Older walk-in sales are in the Counter sale list.
+- Dashboard **Sales today** opens Counter sale.
 
 ## Worth knowing
 
-If a later bill holds a return for an item on an earlier bill, and you restore only the earlier one, the next bill starts from an advance. Example: a 3,000 sale is on bill 1 and a 1,500 return is on bill 2. Restore bill 1 and generate again: it shows **Previous balance 1,500 (advance)** and grand total 1,500, although the customer paid no advance. The sums are right. To avoid it, restore bill 2 first.
+- **You can no longer search all sales or all purchases at once.** Search covers counter sales only. To find a khata sale, a purchase or a supplier's bill number, open that customer or supplier. Reports could bring this back later.
+- A purchase added during a counter sale is a normal unbilled purchase. **Pay it on the supplier's profile.** The old form let you pay there and then.
+- **Sales today** includes khata sales, but the page it opens lists only counter sales, so the two will not add up.
 
 ## Choices I made (NOT confirmed)
 
-- A reprint keeps its figures and item names. Party name, phone and shop details show as they are today.
-- The printed bill leaves out typed notes and the supplier's bill number.
-- "Returns" is printed even when it is 0. Cash handed back is written under the returned item.
-- A bill that ends in an advance shows "(advance)" on the Bills page and in Bill history.
-- **Bills** sits above Daily ledger until the final menu in Step 8.
+- The list shows each bill's total as it was sold, marked "n returned". Profit is after returns.
+- The "Money held" column is gone.
+- Counter search looks at bill number, item and note.
 
 ## Files
 
 **Added**
-- `src/main/services/partyBillDoc.ts`
-- `src/renderer/screens/bills/` `BillView.tsx`, `BillsScreen.tsx`, `due.ts`
-- `tests/unit/billDocument.test.ts`
-- `docs/rework-r7-notes.md` (a copy of this file)
+- `src/renderer/screens/sales/CounterScreen.tsx`
+- `docs/rework-r8-notes.md` (a copy of this file)
 
 **Changed**
-- `src/main/app-api.ts`, `src/main/services/bill.ts` (page style now shared)
-- `src/shared/channels.ts`, `ipc.ts` (new commands `partyBills.print`, `pdf`, `png`)
-- `src/renderer/screens/Shell.tsx`, `parties/Profile.tsx`, `parties/Unbilled.tsx`, `parties/Histories.tsx`
-- `tests/e2e/profiles.spec.ts`
+- `src/renderer/screens/`: `Shell`, `DashboardScreen`, `sales/SaleForm`, `sales/SaleView`, `purchases/PurchaseView`, `parties/QuickPurchase`
+- `src/main/services/sales.ts`, `src/shared/sales.ts` (the sale list now says what was sold)
+- `tests/e2e/`: `sales`, `purchases`, `returns`, `ledger`, `profiles`
 
-No files deleted, so no `git rm`. No new packages. **No database change.**
+**Deleted**
+- `src/renderer/screens/sales/SalesScreen.tsx`
+- `src/renderer/screens/purchases/PurchasesScreen.tsx`, `PurchaseForm.tsx`
+
+No new packages. **No database change.**
 
 ## Not finished, not checked
 
-- Nothing was run on Windows (tests ran on Linux with Node 22).
-- **Print A4 on a real printer is not checked.** PDF and picture are.
+- Nothing was run on Windows (tests ran on Linux with Node 22). Real printing is not checked.
 - The 10,000-run random test was not repeated. It is due in Step 9.
+- Two old engine commands, `purchases.list` and `purchases.create`, are no longer used by any screen. I left them in.
 
 ## How to run
 
 1. **Settings > Back up now**, then close the app.
 2. Copy the zip contents over your project folder and replace files.
-3. Start it:
+3. **Delete the three old files.** Copying does not remove them.
+
+```powershell
+git rm src/renderer/screens/sales/SalesScreen.tsx src/renderer/screens/purchases/PurchasesScreen.tsx src/renderer/screens/purchases/PurchaseForm.tsx
+```
+
+4. Start it:
 
 ```powershell
 npm ci
@@ -66,30 +74,26 @@ npm run build
 npm run test:e2e    # 8 pass (build first)
 ```
 
+### First, check your own data
+Open your normal app. Old khata sales and purchases are on each profile under **Earlier records**. Old walk-in sales are under **Counter sale**.
+
 ### Manual test on empty data
 
 ```powershell
-$env:APK_USER_DATA = "$env:TEMP\apk-r7"
+$env:APK_USER_DATA = "$env:TEMP\apk-r8"
 npm run dev
 ```
 
-Set **First day of use** to a week ago. On **Items**, add Bearing, NSK, 6204 with a warehouse and **no** opening quantity. Add supplier **Ahmed** (opening balance 100000) and customer **Ali**.
+Set **First day of use** to a week ago. On **Items**, add Bearing, NSK, 6204 with a warehouse and **no** opening quantity. On **Customers**, add **Ali** with no opening balance.
 
-**Ahmed**
-1. Add purchase: 20 pieces at 1200. Make a payment of 74000. Card: **You owe Rs. 50,000**.
-2. **Generate bill.** **Purchase bill SB-000001** opens: this bill **24,000**, previous balance **100,000**, grand total **124,000**, total paid **74,000**, remaining **50,000**.
-3. Try **Save PDF**, **Copy as picture** and **Print A4**. Check the paper has no cost or profit.
-
-**Ali**
-
-4. Add sale: 4 pieces at 1500. Make a payment of 1000. In Sales (unbilled), **Return** 1 piece. Card: **Owes you Rs. 3,500**.
-5. **Generate bill.** **CB-000001** opens: this bill **6,000**, previous **0**, grand total **6,000**, returns **1,500**, total paid **1,000**, remaining **3,500**.
-6. On the bill, press **Return** beside the item and return 1 piece. The item shows **2 returned**. **The totals stay the same.**
-7. **Back to profile.** Card: **2,000**. **Generate bill.** **CB-000002** shows "No items on this bill", previous **3,500**, returns **1,500**, total paid **not paid yet**, remaining **2,000**.
-8. **Bills** menu: three bills. Try the three tabs.
-9. Open **CB-000002**, **Restore bill**, **Yes, restore**. Do the same for **CB-000001**. Only SB-000001 is left.
-10. On Ali's profile the card is still **2,000**. The Generate bill box shows grand total **6,000**, returns **3,000**, payment **1,000**, remaining **2,000**.
-11. **Daily ledger:** profit on sales **600**.
+1. The menu shows the nine pages above, in that order.
+2. **Counter sale > New counter sale.** There is no customer box. Type `6204`, Enter: **Out of stock**. Press **Add purchase**, then **New supplier** Ahmed, quantity 10, cost 100, **Add purchase**.
+3. Quantity 4, price 150, discount 50. Total **550**, bill profit **150**, walk-in pays **550**. **Save sale.** SL-000001 opens. Try **Print A4**.
+4. **Return items**, 1 piece. It shows cash to give back **Rs. 137.50**, with no tick box. **Save return.** Profit: **Rs. 112.50**.
+5. **Back to counter sales.** The row shows "1 returned", total **550**, profit **112.50**. Search `6204` finds it; `zzz` finds nothing.
+6. **Suppliers > Ahmed:** you owe **1,000**, with the purchase under Purchases (unbilled).
+7. **Customers > Ali:** add sale, 2 pieces at 150. He owes **300**.
+8. **Dashboard:** profit today **212.50**, sales today **850**. Press **Sales today**: Counter sale opens.
 
 When you finish:
 
@@ -100,10 +104,11 @@ Remove-Item Env:APK_USER_DATA
 ## Commit message
 
 ```
-feat(bills): open, print and restore khata bills; Bills page
+feat(counter): Counter sale page and final menu
 
-Bill view with A4 print, PDF and picture, Restore, and Return on each
-item. Bills page with All, Customers and Suppliers tabs.
+Walk-in sales get their own page. Khata sales and purchases are entered
+on profiles. Remove the Sales and Purchases pages and the old purchase
+form.
 
 Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01R7kxpBsELvjtLbB8BcWVEb

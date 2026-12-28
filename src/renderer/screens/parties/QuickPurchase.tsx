@@ -8,7 +8,9 @@ import { useAsk } from './ask'
 import { PartyForm } from './PartyForm'
 
 /** A normal supplier entry, made from a sale that found the shelf short. */
-export function QuickPurchase({ item, onDone, onCancel }: { item: ItemRow; onDone: () => void; onCancel: () => void }) {
+export function QuickPurchase({ item, onDone, onCancel }: {
+  item: Pick<ItemRow, 'id' | 'name' | 'company' | 'code'>; onDone: () => void; onCancel: () => void
+}) {
   const [suppliers, setSuppliers] = useState<PartyRow[]>([])
   const [supplierId, setSupplierId] = useState(0)
   const [adding, setAdding] = useState(false)

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 const dir = () => mkdtempSync(join(tmpdir(), 'apk-e2e-'))
 const today = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10)
 
-test('sale and purchase returns, their voids, stock adjustment', async () => {
+test('returns of counter, khata and earlier records, their voids, stock adjustment', async () => {
   test.setTimeout(120_000)
   const app = await _electron.launch({ args: ['.'], env: { ...process.env, APK_USER_DATA: dir() } as Record<string, string> })
   const page = await app.firstWindow()
@@ -34,18 +34,22 @@ test('sale and purchase returns, their voids, stock adjustment', async () => {
     await make('purchases.create', { supplierId, businessDate: date, lines: [{ itemId, qty: 5, unitCostPaisa: 10000 }] })
     // Owes 200 of 300
     await make('sales.create', { customerId, businessDate: date, receivedPaisa: 10000, lines: [{ itemId, qty: 2, unitPricePaisa: 15000 }] })
+    // A counter sale, and a khata entry that is not billed yet
+    await make('sales.create', { customerId: 1, businessDate: date, receivedPaisa: 15000, lines: [{ itemId, qty: 1, unitPricePaisa: 15000 }] })
+    await make('khata.add', { type: 'customer', partyId: customerId, itemId, qty: 1, pricePaisa: 15000, businessDate: date })
   }, today)
 
   // Sale return: cash is limited to the advance left after the credit
-  await page.getByRole('link', { name: 'Sales', exact: true }).click()
-  await page.getByRole('button', { name: 'SL-000001' }).click()
+  await page.getByRole('link', { name: 'Customers', exact: true }).click()
+  await page.getByRole('button', { name: /Ali/ }).click()
+  await page.getByRole('region', { name: 'Earlier records' }).getByRole('button', { name: 'SL-000001' }).click()
   await page.getByRole('button', { name: 'Return items' }).click()
   await page.getByLabel(/^Return pieces of/).fill('3')
   await expect(page.getByRole('alert')).toContainText('cannot return more')
   await page.getByLabel(/^Return pieces of/).fill('2')
   await page.getByLabel('Give cash back').check()
   await expect(page.getByTestId('return-summary')).toContainText('Return value: Rs. 300')
-  await expect(page.getByTestId('return-summary')).toContainText('Cash to give back: Rs. 100')
+  await expect(page.getByTestId('return-summary')).toContainText('Cash to give back: Rs. 0')
   await page.screenshot({ path: 'test-results/return-form.png' })
   await page.getByRole('button', { name: 'Save return' }).click()
   await expect(page.getByText('SR-000001')).toBeVisible()
@@ -58,9 +62,37 @@ test('sale and purchase returns, their voids, stock adjustment', async () => {
   await expect(page.getByText('VOID: mistake')).toBeVisible()
   await expect(page.getByTestId('sale-profit')).toContainText('Rs. 100')
 
+  // An unbilled khata return is voided on the profile, then its entry is deleted
+  await page.getByRole('button', { name: 'Back to profile' }).click()
+  const sold = page.getByRole('region', { name: 'Sales (unbilled)' })
+  await sold.getByRole('button', { name: 'Return SL-000003' }).click()
+  await page.getByLabel(/^Return pieces of/).fill('1')
+  await page.getByRole('button', { name: 'Save return' }).click()
+  const back = page.getByRole('region', { name: 'Returns (unbilled)' })
+  await back.getByRole('button', { name: 'Void SR-000002' }).click()
+  await back.getByLabel('Reason').fill('mistake')
+  await back.getByRole('button', { name: 'Void this return' }).click()
+  await expect(back).toHaveCount(0)
+  await sold.getByRole('button', { name: 'Delete SL-000003' }).click()
+  await sold.getByRole('button', { name: 'Yes, delete' }).click()
+  await expect(sold).toContainText('None.')
+
+  // A counter return gives the whole value back, with no choice about cash
+  await page.getByRole('link', { name: 'Counter sale', exact: true }).click()
+  await page.getByRole('row', { name: /SL-000002/ }).click()
+  await page.getByRole('button', { name: 'Return items' }).click()
+  await page.getByLabel(/^Return pieces of/).fill('1')
+  await expect(page.getByTestId('return-summary')).toContainText('Cash to give back: Rs. 150')
+  await expect(page.getByLabel('Give cash back')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save return' }).click()
+  await expect(page.getByTestId('sale-profit')).toContainText('Rs. 0')
+  await page.getByRole('button', { name: 'Back to counter sales' }).click()
+  await expect(page.getByRole('row', { name: /SL-000002/ })).toContainText('1 returned')
+
   // Purchase return and its void
-  await page.getByRole('link', { name: 'Purchases', exact: true }).click()
-  await page.getByRole('button', { name: 'PU-000001' }).click()
+  await page.getByRole('link', { name: 'Suppliers', exact: true }).click()
+  await page.getByRole('button', { name: /Karachi Traders/ }).click()
+  await page.getByRole('region', { name: 'Earlier records' }).getByRole('button', { name: 'PU-000001' }).click()
   await page.getByRole('button', { name: 'Return items' }).click()
   await page.getByLabel(/^Return pieces of/).fill('2')
   await expect(page.getByTestId('return-summary')).toContainText('Value: Rs. 200')
@@ -88,7 +120,7 @@ test('sale and purchase returns, their voids, stock adjustment', async () => {
   await expect(page.getByRole('cell', { name: 'Voided: found it' })).toBeVisible()
   await page.screenshot({ path: 'test-results/adjustments.png' })
 
-  // Every return and adjustment was voided, so only the sale counts
+  // Only the earlier sale still counts: the counter sale came back in full
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
   await expect(page.getByTestId('Profit after expenses')).toContainText('Rs. 100')
   await app.close()

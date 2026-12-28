@@ -11,7 +11,7 @@ export function DashboardScreen() {
   // name, amount, screen it opens, note, width out of six
   const tiles = [
     ['Profit today', data.grossProfit, 'ledger', 'Sales less the cost of the pieces sold', 'col-span-6'],
-    ['Sales today', data.sales, 'sales', 'Counter and khata sales', 'col-span-2'],
+    ['Sales today', data.sales, 'counter', 'Counter and khata sales', 'col-span-2'],
     ['Expenses today', data.expenses, 'ledger', 'Taken off only in the next figure', 'col-span-2'],
     ['Profit after expenses', data.netProfit, 'ledger', 'Less expenses and stock loss', 'col-span-2'],
     ['Customers owe us', data.receivable, 'customers', 'Advances not taken off', 'col-span-3'],

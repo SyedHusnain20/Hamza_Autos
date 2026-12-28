@@ -1,6 +1,8 @@
 export interface SaleFilter { from?: string | undefined; to?: string | undefined; customerId?: number | undefined; text: string }
 export interface SaleRow {
   id: number; docNo: string; date: string; customer: string; totalPaisa: number
+  /** "2 × Bearing - NSK - 6204, …" */
+  items: string
   /** Money held against this bill now: received less refunded. */
   heldPaisa: number
   /** Net of returns. */

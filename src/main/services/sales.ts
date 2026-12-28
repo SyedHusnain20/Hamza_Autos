@@ -92,6 +92,7 @@ export const NET_PROFIT = `s.total_paisa - s.cogs_paisa - coalesce((SELECT sum(t
 
 type Raw = Omit<SaleRow, 'voided'> & { status: string }
 const SELECT = `SELECT s.id, s.doc_no docNo, s.business_date date, c.name customer, s.total_paisa totalPaisa,
+  (SELECT group_concat(qty || ' × ' || label_snapshot, ', ') FROM sale_lines WHERE sale_id = s.id) items,
   ${NET_PROFIT} profitPaisa, (SELECT coalesce(sum(returned_qty), 0) FROM sale_lines WHERE sale_id = s.id) returnedQty, coalesce((SELECT sum(CASE direction WHEN 'in' THEN amount_paisa ELSE -amount_paisa END)
     FROM payments WHERE sale_id = s.id AND status = 'posted'), 0) heldPaisa, s.status`
 const FROM = 'FROM sales s JOIN customers c ON c.id = s.customer_id'

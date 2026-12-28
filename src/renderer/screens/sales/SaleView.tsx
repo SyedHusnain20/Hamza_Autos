@@ -51,8 +51,8 @@ function VoidPanel({ sale, onDone, onCancel }: { sale: SaleDetail; onDone: () =>
 const keptProfit = (l: SaleDetail['lines'][number]) =>
   mulDivRound(l.totalPaisa, l.qty - l.returnedQty, l.qty) - (l.costPaisa - l.returnedCostPaisa)
 
-export function SaleView({ id, onBack, onNew, backLabel = 'Back to sales' }: {
-  id: number; onBack: () => void; onNew?: () => void; backLabel?: string
+export function SaleView({ id, onBack, onNew, backLabel }: {
+  id: number; onBack: () => void; onNew?: () => void; backLabel: string
 }) {
   const [s, setSale] = useState<SaleDetail>()
   const [voiding, setVoiding] = useState(false)
@@ -78,7 +78,7 @@ export function SaleView({ id, onBack, onNew, backLabel = 'Back to sales' }: {
         <Button plain disabled={busy} onClick={() => void run(() => call('bills.png', { id }), 'Picture copied. Paste it in WhatsApp with Ctrl+V.')}>Copy as picture</Button>
         {canReturn && !returning && <Button plain onClick={() => { setReturning(true); setVoiding(false) }}>Return items</Button>}
         {!s.voided && !voiding && !hasReturns && <Button plain onClick={() => { setVoiding(true); setReturning(false) }}>Void</Button>}
-        {onNew && <Button plain onClick={onNew}>New sale</Button>}
+        {onNew && <Button plain onClick={onNew}>New counter sale</Button>}
         <Button plain onClick={onBack}>{backLabel}</Button>
       </div>
       {voiding && <VoidPanel sale={s} onCancel={() => setVoiding(false)} onDone={() => { setVoiding(false); void load() }} />}
