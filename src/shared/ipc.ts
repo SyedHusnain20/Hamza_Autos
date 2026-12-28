@@ -103,6 +103,9 @@ export const inputs = {
   'partyBills.restore': entryRef,
   'partyBills.list': billFilter,
   'partyBills.get': entryRef,
+  'partyBills.print': entryRef,
+  'partyBills.pdf': entryRef,
+  'partyBills.png': entryRef,
   'expenseCategories.list': z.undefined(),
   'expenseCategories.create': z.strictObject({ name: masterName }),
   'expenseCategories.rename': z.strictObject({ id, name: masterName }),
@@ -188,6 +191,9 @@ export interface Outputs {
   'partyBills.restore': null
   'partyBills.list': BillRow[]
   'partyBills.get': BillDetail
+  'partyBills.print': null
+  'partyBills.pdf': string | null
+  'partyBills.png': null
   'expenseCategories.list': ExpenseCategory[]
   'expenseCategories.create': { id: number }
   'expenseCategories.rename': null

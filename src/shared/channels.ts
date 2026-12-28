@@ -13,7 +13,7 @@ export const CHANNELS = [
   'saleReturns.preview', 'saleReturns.create', 'saleReturns.void', 'purchaseReturns.create', 'purchaseReturns.void',
   'bills.print', 'bills.pdf', 'bills.png',
   'khata.unbilled', 'khata.earlier', 'khata.add', 'khata.edit', 'khata.delete', 'khata.editPayment', 'khata.deletePayment',
-  'partyBills.preview', 'partyBills.generate', 'partyBills.restore', 'partyBills.list', 'partyBills.get',
+  'partyBills.preview', 'partyBills.generate', 'partyBills.restore', 'partyBills.list', 'partyBills.get', 'partyBills.print', 'partyBills.pdf', 'partyBills.png',
   'payments.ofParty', 'payments.create', 'payments.void', 'statements.print', 'statements.pdf', 'statements.png',
   'expenseCategories.list', 'expenseCategories.create', 'expenseCategories.rename',
   'expenses.create', 'expenses.void',

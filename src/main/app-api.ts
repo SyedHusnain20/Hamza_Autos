@@ -19,6 +19,7 @@ import { createPurchase, getPurchase, listPurchases, voidPurchase } from './serv
 import { createAdjustment, listAdjustments, voidAdjustment } from './services/adjustments'
 import { createPurchaseReturn, createSaleReturn, previewSaleReturn, voidPurchaseReturn, voidSaleReturn } from './services/returns'
 import { billHtml } from './services/bill'
+import { partyBillHtml } from './services/partyBillDoc'
 import { addEntry, deleteEntry, deleteKhataPayment, editEntry, editKhataPayment, earlierRecords, listUnbilled } from './services/khata'
 import { generateBill, getBill, listBills, previewBill, restoreBill } from './services/partyBills'
 import { createPayment, partyPayments, voidPayment } from './services/payments'
@@ -93,6 +94,13 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
   }
 
   const bill = (id: number) => billHtml(getSale(db, id), readSettings(db))
+
+  const khataBill = (ref: z.output<(typeof inputs)['partyBills.print']>) => {
+    const b = getBill(db, ref)
+    // A restored bill has no rows left, so it is never printed
+    if (b.restored) throw new DomainError('LIST_CHANGED', 'This bill was already restored.')
+    return { html: partyBillHtml(b, readSettings(db)), file: `${b.docNo}.pdf` }
+  }
 
   const sheet = ({ type, id, from, to }: z.output<(typeof inputs)['statements.print']>) =>
     statementHtml(type, getParty(db, type, id), statement(db, type, id, from, to), readSettings(db), from, to)
@@ -189,6 +197,9 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'partyBills.restore': (p) => { restoreBill(db, p); return null },
     'partyBills.list': (p) => listBills(db, p),
     'partyBills.get': (p) => getBill(db, p),
+    'partyBills.print': async (r) => { await printer.print(khataBill(r).html); return null },
+    'partyBills.pdf': (r) => { const b = khataBill(r); return printer.pdf(b.html, b.file) },
+    'partyBills.png': async (r) => { await printer.png(khataBill(r).html); return null },
     'expenseCategories.list': () => listCategories(db),
     'expenseCategories.create': ({ name }) => ({ id: createCategory(db, name) }),
     'expenseCategories.rename': ({ id, name }) => { renameCategory(db, id, name); return null },

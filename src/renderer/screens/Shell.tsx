@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Status } from '../../shared/ipc'
 import { ErrorBoundary } from '../ui'
+import { BillsScreen } from './bills/BillsScreen'
 import { DashboardScreen } from './DashboardScreen'
 import { LedgerScreen } from './ledger/LedgerScreen'
 import { ItemsScreen } from './items/ItemsScreen'
@@ -13,7 +14,7 @@ import { SettingsScreen } from './SettingsScreen'
 const SCREENS = [
   ['dashboard', 'Dashboard', 9], ['sales', 'Sales', 7], ['purchases', 'Purchases', 6], ['items', 'Items', 5],
   ['customers', 'Customers', 7], ['suppliers', 'Suppliers', 6],
-  ['ledger', 'Daily ledger', 9], ['reports', 'Reports', 11], ['settings', 'Settings', 0]
+  ['bills', 'Bills', 0], ['ledger', 'Daily ledger', 9], ['reports', 'Reports', 11], ['settings', 'Settings', 0]
 ] as const
 
 const current = () => SCREENS.find(([id]) => `#${id}` === location.hash) ?? SCREENS[0]
@@ -85,6 +86,7 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
               : id === 'sales' ? <SalesScreen />
               : id === 'dashboard' ? <DashboardScreen />
               : id === 'ledger' ? <LedgerScreen />
+              : id === 'bills' ? <BillsScreen />
               : <p>This screen is built in Phase {phase}.</p>}
           </ErrorBoundary>
         </main>

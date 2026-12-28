@@ -9,7 +9,9 @@ import { UnbilledPayments } from './UnbilledPayments'
 import { UnbilledReturns } from './UnbilledReturns'
 
 /** The unbilled lists, their ticks, and the bill they would make. */
-export function Unbilled({ type, partyId, rows, onChanged }: { type: PartyType; partyId: number; rows: Rows; onChanged: () => void }) {
+export function Unbilled({ type, partyId, rows, onChanged, onBill }: {
+  type: PartyType; partyId: number; rows: Rows; onChanged: () => void; onBill: (id: number) => void
+}) {
   // Everything is ticked again after every reload, so only the unticked rows are remembered
   const [off, setOff] = useState<{ of: Rows; keys: Set<string> }>({ of: rows, keys: new Set() })
   const [preview, setPreview] = useState<BillPreview>()
@@ -53,6 +55,7 @@ export function Unbilled({ type, partyId, rows, onChanged }: { type: PartyType; 
     const bill = await call('partyBills.get', { type, id })
     toast(`Bill ${bill.docNo} created`)
     onChanged()
+    onBill(id)
   })
   const changed = () => { setReturning(undefined); onChanged() }
   const line = (label: string, paisa: number, strong?: boolean) => (

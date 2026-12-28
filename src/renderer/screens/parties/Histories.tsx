@@ -1,8 +1,9 @@
 import { formatMoney } from '../../../shared/money'
 import type { BillRow, EarlierRecord } from '../../../shared/khata'
 import type { PartyType } from '../../../shared/parties'
+import { due } from '../bills/due'
 
-export function BillHistory({ bills }: { bills: BillRow[] }) {
+export function BillHistory({ bills, onOpen }: { bills: BillRow[]; onOpen: (id: number) => void }) {
   return (
     <section aria-label="Bill history" className="space-y-2">
       <h2 className="text-lg font-semibold">Bill history</h2>
@@ -13,9 +14,9 @@ export function BillHistory({ bills }: { bills: BillRow[] }) {
           </tr></thead>
           <tbody>
             {bills.map((b) => (
-              <tr key={b.id} className="border-b border-rule">
-                <td className="py-1.5">{b.date}</td><td>{b.docNo}</td>
-                <td className="text-right">{formatMoney(b.subtotalPaisa)}</td><td className="text-right">{formatMoney(b.remainingPaisa)}</td>
+              <tr key={b.id} className="cursor-pointer border-b border-rule hover:bg-rule" onClick={() => onOpen(b.id)}>
+                <td className="py-1.5">{b.date}</td><td><button type="button" className="underline">{b.docNo}</button></td>
+                <td className="text-right">{formatMoney(b.subtotalPaisa)}</td><td className="text-right">{due(b.remainingPaisa)}</td>
               </tr>
             ))}
           </tbody>

@@ -1,12 +1,12 @@
 import { _electron, expect, test } from '@playwright/test'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const dir = () => mkdtempSync(join(tmpdir(), 'apk-e2e-'))
 const day = (back: number) => new Date(Date.now() + 5 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10)
 
-test('supplier and customer profiles: add, twin, edit, delete, pay, return and bill', async () => {
+test('supplier and customer profiles: add, twin, edit, delete, pay, return, bill and restore', async () => {
   test.setTimeout(120_000)
   const app = await _electron.launch({ args: ['.'], env: { ...process.env, APK_USER_DATA: dir() } as Record<string, string> })
   const page = await app.firstWindow()
@@ -123,6 +123,26 @@ test('supplier and customer profiles: add, twin, edit, delete, pay, return and b
 
   await page.getByRole('button', { name: 'Generate bill' }).click()
   await expect(page.getByText('Bill SB-000001 created')).toBeVisible()
+  // The new bill opens, ready to print
+  const totals = page.getByTestId('bill-totals')
+  await expect(page.getByRole('heading', { name: 'Purchase bill SB-000001' })).toBeVisible()
+  await expect(totals).toContainText(/Previous balance\s*Rs\. 100,000/)
+  await expect(totals).toContainText(/Grand total\s*Rs\. 136,000/)
+  await expect(totals).toContainText(/Remaining\s*Rs\. 60,000/)
+  await page.screenshot({ path: 'test-results/bill-view.png', fullPage: true })
+  await page.getByRole('button', { name: 'Copy as picture' }).click()
+  await expect(page.getByText('Picture copied')).toBeVisible()
+  const picture = await app.evaluate(async ({ clipboard }) => {
+    const [item] = await clipboard.read()
+    return Buffer.from(await (await item!.getType('image/png') as Blob).arrayBuffer()).toString('base64')
+  })
+  writeFileSync('test-results/khata-bill-picture.png', Buffer.from(picture, 'base64'))
+  const pdf = join(dir(), 'bill.pdf')
+  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }) }, pdf)
+  await page.getByRole('button', { name: 'Save PDF' }).click()
+  await expect(page.getByText(`Saved ${pdf}`)).toBeVisible()
+  expect(readFileSync(pdf).subarray(0, 4).toString()).toBe('%PDF')
+  await page.getByRole('button', { name: 'Back to profile' }).click()
   const bills = page.getByRole('region', { name: 'Bill history' })
   await expect(bills).toContainText('SB-000001')
   await expect(bills).toContainText('60,000')
@@ -192,6 +212,7 @@ test('supplier and customer profiles: add, twin, edit, delete, pay, return and b
   await page.screenshot({ path: 'test-results/customer.png', fullPage: true })
   await page.getByRole('button', { name: 'Generate bill' }).click()
   await expect(page.getByText('Bill CB-000001 created')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to profile' }).click()
   await expect(balance).toContainText('Rs. 2,500')
 
   // Fix stock from a short sale, and identical entries are asked about when billing
@@ -212,6 +233,7 @@ test('supplier and customer profiles: add, twin, edit, delete, pay, return and b
   await expect(alert('identical')).toBeVisible()
   await page.getByRole('button', { name: 'Generate anyway' }).click()
   await expect(page.getByText('Bill CB-000002 created')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to profile' }).click()
 
   // ---- A record from the Sales page is an earlier record here, and opens its old view
   await page.evaluate(async (today) => {
@@ -228,5 +250,50 @@ test('supplier and customer profiles: add, twin, edit, delete, pay, return and b
   await expect(page.getByRole('button', { name: 'Print statement' })).toBeVisible()
   await page.getByRole('button', { name: 'Back to profile' }).click()
   await expect(balance).toContainText('Rs. 4,200')
+  // A row of the bill history opens its bill
+  await page.getByRole('region', { name: 'Bill history' }).getByRole('row', { name: /CB-000001/ }).click()
+  await expect(page.getByRole('heading', { name: 'Bill CB-000001' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to profile' }).click()
+
+  // ---- The Bills page
+  await page.getByRole('link', { name: 'Bills', exact: true }).click()
+  const rows = page.locator('tbody tr')
+  await expect(rows).toHaveCount(3)
+  await page.getByRole('button', { name: 'Suppliers', exact: true }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('SB-000001')
+  await page.getByRole('button', { name: 'Customers', exact: true }).click()
+  await expect(rows).toHaveCount(2)
+  await page.screenshot({ path: 'test-results/bills.png' })
+
+  // Return a billed item: the bill keeps its figures and the return waits for the next one
+  await page.getByRole('row', { name: /CB-000002/ }).click()
+  const before = await totals.innerText()
+  await page.getByRole('button', { name: /^Return SL-/ }).first().click()
+  await page.getByLabel(/Return pieces of/).fill('1')
+  await page.getByRole('button', { name: 'Save return' }).click()
+  await expect(page.getByRole('region', { name: 'Items' })).toContainText('1 returned')
+  expect(await totals.innerText()).toBe(before)
+
+  // Restore asks first
+  await page.getByRole('button', { name: 'Restore bill' }).click()
+  await expect(alert('copy no longer matches')).toBeVisible()
+  await page.getByRole('button', { name: 'No', exact: true }).click()
+  await page.getByRole('button', { name: 'Restore bill' }).click()
+  await page.getByRole('button', { name: 'Yes, restore' }).click()
+  await expect(page.getByText('Bill CB-000002 restored')).toBeVisible()
+  await expect(rows).toHaveCount(1)
+
+  // Restore from a profile: its rows are unbilled again and the balance has not moved
+  await page.getByRole('link', { name: 'Suppliers', exact: true }).click()
+  await page.getByRole('button', { name: /Ahmed/ }).click()
+  const owed = await balance.innerText()
+  await bills.getByRole('row', { name: /SB-000001/ }).click()
+  await page.getByRole('button', { name: 'Restore bill' }).click()
+  await page.getByRole('button', { name: 'Yes, restore' }).click()
+  await expect(bills).toContainText('None.')
+  await expect(bought.getByRole('button', { name: 'Edit PU-000001' })).toBeVisible()
+  await expect(page.getByLabel('Select PR-000001')).toBeChecked()
+  expect(await balance.innerText()).toBe(owed)
   await app.close()
 })

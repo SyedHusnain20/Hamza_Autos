@@ -3,6 +3,7 @@ import { formatMoney } from '../../../shared/money'
 import type { BillRow, EarlierRecord, Unbilled as Rows } from '../../../shared/khata'
 import type { PartyDetail, PartyPayment, PartyType } from '../../../shared/parties'
 import { Button, call, useToast } from '../../ui'
+import { BillView } from '../bills/BillView'
 import { PurchaseView } from '../purchases/PurchaseView'
 import { SaleView } from '../sales/SaleView'
 import { EntryPanel } from './EntryPanel'
@@ -32,7 +33,7 @@ function BalanceCard({ type, party }: { type: PartyType; party: PartyDetail }) {
 }
 
 interface Data { party: PartyDetail; unbilled: Rows; payments: PartyPayment[]; bills: BillRow[]; earlier: EarlierRecord[] }
-type View = { name: 'edit' } | { name: 'statement' } | { name: 'record'; id: number }
+type View = { name: 'edit' } | { name: 'statement' } | { name: 'record'; id: number } | { name: 'bill'; id: number }
 
 /** A customer and a supplier work the same way, mirrored. */
 export function Profile({ type, id, onBack }: { type: PartyType; id: number; onBack: () => void }) {
@@ -52,11 +53,13 @@ export function Profile({ type, id, onBack }: { type: PartyType; id: number; onB
   if (!data) return null
   const { party } = data
   const close = () => { setView(undefined); reload() }
+  const openBill = (bill: number) => setView({ name: 'bill', id: bill })
 
   return (
     <>
       {view?.name === 'edit' && <PartyForm type={type} party={party} onCancel={close} onSaved={close} />}
       {view?.name === 'statement' && <StatementView type={type} party={party} onBack={close} />}
+      {view?.name === 'bill' && <BillView key={view.id} type={type} id={view.id} onBack={close} backLabel="Back to profile" />}
       {view?.name === 'record' && (type === 'customer' ? <SaleView id={view.id} onBack={close} backLabel="Back to profile" />
         : <PurchaseView id={view.id} onBack={close} backLabel="Back to profile" />)}
       {/* Hidden, not removed, so the date and any half-filled entry stay */}
@@ -72,8 +75,8 @@ export function Profile({ type, id, onBack }: { type: PartyType; id: number; onB
           <EntryPanel type={type} partyId={id} version={changes} onSaved={reload} />
           <PaymentPanel type={type} party={party} onSaved={reload} />
         </div>
-        <Unbilled type={type} partyId={id} rows={data.unbilled} onChanged={reload} />
-        <BillHistory bills={data.bills} />
+        <Unbilled type={type} partyId={id} rows={data.unbilled} onChanged={reload} onBill={openBill} />
+        <BillHistory bills={data.bills} onOpen={openBill} />
         <PaymentHistory type={type} payments={data.payments} onDeleted={reload} />
         <EarlierRecords type={type} records={data.earlier} onOpen={(record) => setView({ name: 'record', id: record })} />
       </div>
