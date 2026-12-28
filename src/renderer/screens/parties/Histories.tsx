@@ -2,10 +2,11 @@ import { formatMoney } from '../../../shared/money'
 import type { BillRow, EarlierRecord } from '../../../shared/khata'
 import type { PartyType } from '../../../shared/parties'
 import { due } from '../bills/due'
+import { PANEL } from '../purchases/common'
 
 export function BillHistory({ bills, onOpen }: { bills: BillRow[]; onOpen: (id: number) => void }) {
   return (
-    <section aria-label="Bill history" className="space-y-2">
+    <section aria-label="Bill history" className={`${PANEL} space-y-2`}>
       <h2 className="text-lg font-semibold">Bill history</h2>
       {bills.length === 0 ? <p>None.</p> : (
         <table className="w-full text-left">
@@ -30,7 +31,7 @@ export function BillHistory({ bills, onOpen }: { bills: BillRow[]; onOpen: (id: 
 export function EarlierRecords({ type, records, onOpen }: { type: PartyType; records: EarlierRecord[]; onOpen: (id: number) => void }) {
   if (!records.length) return null
   return (
-    <section aria-label="Earlier records" className="space-y-2">
+    <section aria-label="Earlier records" className={`${PANEL} space-y-2`}>
       <h2 className="text-lg font-semibold">Earlier records</h2>
       <p className="text-sm">{type === 'customer' ? 'Sales' : 'Purchases'} that are not khata entries, so they are not on bills.</p>
       <table className="w-full text-left">

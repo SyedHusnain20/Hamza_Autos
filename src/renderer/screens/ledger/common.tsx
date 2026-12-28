@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { formatMoney } from '../../../shared/money'
+import { PANEL } from '../purchases/common'
 
 export const rupees = (paisa: number) => `Rs. ${formatMoney(paisa)}`
 export const METHOD_NAMES = { cash: 'Cash', bank: 'Bank', wallet: 'Wallet' } as const
@@ -11,7 +12,7 @@ export function Listing<T extends { docNo: string; voided: boolean }>({ title, r
   { title: string; rows: T[]; columns: Column<T>[]; onVoid?: (row: T) => void }) {
   const side = (c: Column<T>) => (c.right ? 'px-2 text-right' : 'px-2')
   return (
-    <section aria-label={title}>
+    <section aria-label={title} className={`${PANEL} overflow-x-auto`}>
       <h2 className="mb-1 text-lg font-semibold">{title}</h2>
       {rows.length === 0 ? <p>None.</p> : (
         <table className="w-full text-left">

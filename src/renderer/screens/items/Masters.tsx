@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Master } from '../../../shared/items'
 import type { MasterKind } from '../../../shared/schemas/documents'
 import { Button, call, useAction, useToast } from '../../ui'
+import { PANEL } from '../purchases/common'
 
 export function Masters({ kind, label }: { kind: MasterKind; label: string }) {
   const [list, setList] = useState<Master[]>([])
@@ -24,7 +25,7 @@ export function Masters({ kind, label }: { kind: MasterKind; label: string }) {
   const box = 'rounded border border-rule bg-white px-3 py-1.5'
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className={`${PANEL} max-w-2xl space-y-4`}>
       <form onSubmit={add} className="flex gap-2">
         <input autoFocus aria-label={`New ${label}`} placeholder={`New ${label}`} value={name} maxLength={60}
           onChange={(e) => setName(e.target.value)} className={`${box} grow`} />

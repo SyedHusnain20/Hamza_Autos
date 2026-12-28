@@ -5,7 +5,7 @@ import type { PartyType } from '../../../shared/parties'
 import { businessDate } from '../../../shared/time'
 import { Button, call, useAction, useToast } from '../../ui'
 import { METHOD_NAMES, rupees } from '../ledger/common'
-import { INPUT, money } from '../purchases/common'
+import { INPUT, PANEL, money } from '../purchases/common'
 import { useAsk } from './ask'
 
 const kind = (type: PartyType, p: KhataPayment) =>
@@ -64,7 +64,7 @@ export function UnbilledPayments({ type, payments, balance, ticked, onTick, onCh
   const { busy, run } = useAction()
   const sum = (advanceBack: boolean) => payments.filter((p) => p.advanceBack === advanceBack).reduce((t, p) => t + p.amountPaisa, 0)
   return (
-    <section aria-label="Payments (unbilled)" className="space-y-2">
+    <section aria-label="Payments (unbilled)" className={`${PANEL} space-y-2`}>
       <h2 className="text-lg font-semibold">Payments (unbilled)</h2>
       {deleting && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-cover bg-amber-100 p-3">

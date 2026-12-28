@@ -116,7 +116,7 @@ export function ItemList({ filter, setFilter, onNew, onOpen, onHistory, onFix }:
           </>
         )}
       </div>
-      <div className="border border-rule">
+      <div className="rounded border border-rule bg-white">
         <div className={`${GRID} border-b border-rule py-2 text-sm font-semibold`}>
           {COLUMNS.map(([key, label]) => (
             <button key={key} type="button" className={RIGHT.includes(key) ? 'text-right' : 'text-left'}

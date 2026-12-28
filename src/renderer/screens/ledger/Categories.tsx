@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { ExpenseCategory } from '../../../shared/ledger'
 import { Button, call, useAction, useToast } from '../../ui'
-import { INPUT } from '../purchases/common'
+import { INPUT, PANEL } from '../purchases/common'
 
 export function Categories({ onBack }: { onBack: () => void }) {
   const [list, setList] = useState<ExpenseCategory[]>([])
@@ -23,7 +23,7 @@ export function Categories({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className={`${PANEL} max-w-2xl space-y-4`}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Expense categories</h2>
         <Button plain onClick={onBack}>Back to day book</Button>

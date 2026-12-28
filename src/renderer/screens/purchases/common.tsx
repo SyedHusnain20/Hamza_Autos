@@ -2,6 +2,8 @@ import type { PartyType } from '../../../shared/parties'
 import { formatMoney, parseMoney } from '../../../shared/money'
 
 export const INPUT = 'rounded border border-rule bg-white px-3 py-1.5'
+/** The one panel style: white, with a thin rule border. */
+export const PANEL = 'rounded border border-rule bg-white p-4'
 
 export function money(text: string, what: string): number {
   const paisa = parseMoney(text.trim() || '0')

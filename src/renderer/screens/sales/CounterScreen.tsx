@@ -3,7 +3,7 @@ import { formatMoney } from '../../../shared/money'
 import { WALK_IN_ID } from '../../../shared/parties'
 import type { SaleFilter, SaleRow } from '../../../shared/sales'
 import { Button, call, useToast } from '../../ui'
-import { INPUT } from '../purchases/common'
+import { INPUT, PANEL } from '../purchases/common'
 import { SaleForm } from './SaleForm'
 import { SaleView } from './SaleView'
 
@@ -39,23 +39,25 @@ export function CounterScreen() {
       {rows?.length === 500 && <p>Showing the newest 500. Narrow the dates to see older ones.</p>}
       {rows?.length === 0 && <p>No counter sales found.</p>}
       {!!rows?.length && (
-        <table className="w-full text-left">
-          <thead><tr className="border-b border-rule">
-            <th className="py-2">Bill</th><th>Date</th><th>Items</th><th className="text-right">Total</th><th className="text-right">Profit</th>
-          </tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className={`cursor-pointer border-b border-rule hover:bg-rule ${r.voided ? 'opacity-60' : ''}`} onClick={() => setOpen(r.id)}>
-                {/* The button makes the row reachable by keyboard; its click reaches the row */}
-                <td className="py-1.5 whitespace-nowrap"><button type="button" className="underline">{r.docNo}</button>{r.voided && ' VOID'}
-                  {!r.voided && r.returnedQty > 0 && <span className="ml-2 text-sm">{r.returnedQty} returned</span>}</td>
-                <td className="pr-3 whitespace-nowrap">{r.date}</td><td>{r.items}</td>
-                <td className="pl-3 text-right">{formatMoney(r.totalPaisa)}</td>
-                <td className="pl-3 text-right">{r.voided ? '-' : formatMoney(r.profitPaisa)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className={PANEL}>
+          <table className="w-full text-left">
+            <thead><tr className="border-b border-rule">
+              <th className="py-2">Bill</th><th>Date</th><th>Items</th><th className="text-right">Total</th><th className="text-right">Profit</th>
+            </tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className={`cursor-pointer border-b border-rule hover:bg-rule ${r.voided ? 'opacity-60' : ''}`} onClick={() => setOpen(r.id)}>
+                  {/* The button makes the row reachable by keyboard; its click reaches the row */}
+                  <td className="py-1.5 whitespace-nowrap"><button type="button" className="underline">{r.docNo}</button>{r.voided && ' VOID'}
+                    {!r.voided && r.returnedQty > 0 && <span className="ml-2 text-sm">{r.returnedQty} returned</span>}</td>
+                  <td className="pr-3 whitespace-nowrap">{r.date}</td><td>{r.items}</td>
+                  <td className="pl-3 text-right">{formatMoney(r.totalPaisa)}</td>
+                  <td className="pl-3 text-right">{r.voided ? '-' : formatMoney(r.profitPaisa)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

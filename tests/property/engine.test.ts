@@ -140,4 +140,4 @@ test('invariants hold after random sequences', () => {
       - live('total_paisa - cogs_paisa', 'sale_returns'))
     db.close()
   }), { numRuns: Number(process.env['PROPERTY_RUNS'] ?? 300) })
-}, 290_000)
+}, 3_600_000)

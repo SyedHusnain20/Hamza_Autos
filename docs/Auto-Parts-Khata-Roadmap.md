@@ -114,9 +114,9 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-13 | Stack: Electron + TypeScript + React + SQLite (section 5) | PROPOSED |
 | D-14 | Costing method: **moving weighted average**, implemented as stock value plus quantity (section 4) | PROPOSED |
 | D-15 | An item is unique by **(name, company, code)**, case-insensitive. Different companies may use the same code. | DECIDED |
-| D-16 | Also in version 1: payments in and out, sale returns, purchase returns, voids, stock adjustments, expenses, cash by payment method, reports | PROPOSED |
+| D-16 | Also in version 1: payments in and out, sale returns, purchase returns, voids, stock adjustments, expenses, reports | PROPOSED |
 | D-17 | All money is stored as **integer paisa**; no floating-point money anywhere | PROPOSED |
-| D-18 | Posted documents are **immutable**. Mistakes are fixed by **void** (with reversal) and re-entry. Parties and items with history are **archived, never deleted**. | PROPOSED |
+| D-18 | Posted records are **voided, never deleted**. An edit is a void plus a new record. **Nothing is archived.** | DECIDED |
 | D-19 | The live database sits in the local app-data folder. **Backups** are written to a user-chosen folder (OneDrive, USB, etc.). This differs from the chicken app, which keeps the live file in OneDrive. | PROPOSED |
 | D-20 | Costing follows **posting order** (when the entry was saved), not the business date typed on it | PROPOSED |
 | D-21 | Discounts are **bill-level only** in version 1; a line discount is done by editing the line price | DECIDED |
@@ -126,7 +126,7 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-25 | A built-in **Walk-in Customer** exists; walk-in sales must be paid in full | PROPOSED |
 | D-26 | Optional per-item **reorder level** with a low-stock list | PROPOSED |
 | D-27 | Sequential document numbers per type, never reused, even after a void (format in section 3) | PROPOSED |
-| D-28 | Opening balances for customers, suppliers, cash and stock are entered once at go-live | PROPOSED |
+| D-28 | Opening balances for customers, suppliers and stock are entered once at go-live | PROPOSED |
 | D-29 | Bill footer: "Powered by R&R Digital Solutions". Shop header: **Hamza Autos**, Orient Plaza Hyderabad, 03003241123 | DECIDED |
 | D-30 | No separate cheque method. A cheque is recorded as **cash** or **bank**, wherever the money lands (note it in the note field) | DECIDED |
 | D-31 | Voiding a paid bill: the app **asks** each time whether to refund or keep the money as the customer's advance. Walk-in: refund only | DECIDED |
@@ -144,27 +144,31 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | D-43 | Backup file names include the time, so a later backup never replaces an earlier one | DECIDED |
 | D-44 | A payment above the balance due is allowed as an advance, after a warning | DECIDED |
 | D-45 | A refund cannot exceed the advance held | DECIDED |
-| D-46 | A payment received on a bill can be voided, with a warning about the reprinted bill | DECIDED |
 | D-47 | A sale return's refund is voided only with its return | DECIDED |
-| D-48 | Payments apply to the party balance; no bill link on the Payments screen (replaces the optional link in 3.6) | DECIDED |
-| D-49 | Daily ledger "Received" is money from customers only, all methods; refunds are shown separately; the money table includes every movement | DECIDED |
-| D-50 | "Credit given" is the unpaid part of each bill of the day, never below zero per bill; voided payments do not count | DECIDED |
-| D-51 | Close day is cash only; a day can be closed again, the old figures are logged, and later changes to expected cash are shown | DECIDED |
 | D-52 | Entries dated before the go-live date are refused | DECIDED |
 | D-53 | Future-dated entries are refused | DECIDED |
-| D-54 | An expense larger than the money held in its method warns but does not block | DECIDED |
 | D-55 | Lists show voided entries marked VOID and leave them out of totals | DECIDED |
 | D-56 | Back-dated purchases ask for confirmation, like sales and payments | DECIDED |
-| D-57 | Dashboard shows gross and net profit and sales as billed; receivable and payable exclude advances | DECIDED |
-| D-58 | Changing opening cash or the go-live date asks for confirmation and is logged; go-live cannot move past existing entries | DECIDED |
-| D-59 | Transfer between cash, bank and wallet, and owner took or added money, move money without touching profit | DECIDED |
+| D-57 | Profit on sales is the headline; "Profit after expenses" also takes off expenses and stock loss. Customers owe us and We owe suppliers exclude advances | DECIDED |
+| D-58 | Changing the go-live date asks for confirmation and is logged; it cannot move past existing entries | DECIDED |
 | D-60 | A named customer’s return gives cash up to the advance held after the return is credited, and never more than the return; walk-in gets the full value; cash only | DECIDED |
-| D-61 | A return or void that puts stock or money on an archived item, customer or supplier restores it | DECIDED |
 | D-62 | A return dated before its sale or purchase is refused | DECIDED |
 | D-63 | Back-dated returns and adjustments ask for confirmation; adjustments have a date | DECIDED |
-| D-64 | The bill is unchanged by a return; no return slip; the return shows on the statement | DECIDED |
+| D-64 | A return does not change a counter sale bill. On a khata bill, returns are listed and taken off | DECIDED |
 | D-65 | Profit on sale rows is net of returns, and returned quantities are shown | DECIDED |
 | D-66 | A purchase return has no money-back option; use Payments, Refund from supplier | DECIDED |
+| D-67 | Profit is price sold minus purchase price (moving average cost). Buying stock never counts as a loss | DECIDED |
+| D-68 | No cash, bank or wallet balances. The method on a payment or expense is information only. Close day, opening cash and owner transfers are removed (database tables stay) | DECIDED |
+| D-69 | No Payments or Expenses page: payments are entered on the party profile, expenses in the Daily ledger | DECIDED |
+| D-70 | Counter sale is for walk-in customers. Khata sales are entered on the customer profile, purchases on the supplier profile | DECIDED |
+| D-71 | Stock and balance change as soon as an entry is added. A bill only groups entries and is always dated today | DECIDED |
+| D-72 | No discount on khata bills; counter sale keeps its discount | DECIDED |
+| D-73 | Paying a supplier more than the current purchase is allowed | DECIDED |
+| D-74 | An unbilled entry or payment is deleted after a simple confirmation. Once billed it is locked until the bill is restored; a restored bill number is not used again | DECIDED |
+| D-75 | On a bill, "Returns" is goods value less cash handed back; "Advance given back" has its own line | DECIDED |
+| D-76 | A new purchase price applies only to unsold pieces (oldest sells first). A new sale price keeps the cost. Changing quantity or item on a sale reworks the cost from the current average | DECIDED |
+| D-77 | Deleting an edited purchase removes only what it put into stock | DECIDED |
+| D-78 | Records made before the rework are listed on the profile as "Earlier records" | DECIDED |
 
 ---
 
@@ -178,10 +182,11 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | Items | The catalogue and live stock (about 1,000 items) |
 | Suppliers and purchases | Supplier profiles, buying stock, supplier khata |
 | Customers and sales | Customer profiles, selling stock, A4 bills, customer khata |
-| Payments | Money received from customers, money paid to suppliers, refunds |
+| Counter sale | Walk-in sales |
+| Bills | Khata bills: view, print, restore |
 | Returns, voids, adjustments | Fixing mistakes and recording loss or damage |
 | Expenses | Rent, electricity, salary, transport, other costs |
-| Daily ledger | Day book, cash by method, daily profit |
+| Daily ledger | Day book, expenses, daily profit |
 | Reports and dashboard | Stock, profit, ageing, statements, Excel export |
 | Settings and safety | Start-up password, backups, restore, business details |
 
@@ -199,7 +204,6 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | Qty on hand ("items left") | Integer, never negative. Changed only by posted documents and adjustments, never typed directly after creation. |
 | Stock value | Internal integer paisa. Average cost shown to the user = stock value / quantity. |
 | Reorder level | Optional integer. Drives the low-stock list. |
-| Archived | Items with history are archived, not deleted. Unused items may be deleted. |
 
 **Uniqueness:** (name, company, code) must be unique, case-insensitive (D-15). The same name and company may have several items with different codes (for example one for Corolla GLI, another for a different Toyota).
 
@@ -217,9 +221,9 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 **Item list**
 
 - One search box. Every typed word must match somewhere in name, company, code, desc or warehouse names (all words, any order, case-insensitive, partial words allowed).
-- Filter chips for warehouses; filters for company, name, zero stock, low stock, archived.
+- Filter chips for warehouses; filters for company, name, zero stock, low stock.
 - Columns: name, company, code, desc, warehouses, qty, average cost, stock value. Sorting by any column. Virtualized rows.
-- Row actions: edit, archive, history (stock movements), duplicate.
+- Row actions: edit, history (stock movements), duplicate.
 
 ### 3.3 Suppliers and customers
 
@@ -229,38 +233,29 @@ These are deliberately **excluded** to keep version 1 deliverable. See section 1
 | Phone, address | Optional |
 | Opening balance | Entered at go-live. Customers: amount the customer owes the shop. Suppliers: amount the shop owes the supplier. |
 | Note | Optional |
-| Archived | Parties with history are archived, not deleted |
+| Removal | Parties are never deleted or archived |
 
 - The **Walk-in Customer** is built in (D-25). It has no balance and every sale to it must be fully paid.
 - **Customer balance** = opening balance + sales − payments received − returns credited + refunds paid out. A positive balance means the customer owes the shop; a negative balance means the shop holds an advance.
 - **Supplier balance** = opening balance + purchases − payments made − purchase returns + refunds received. A positive balance means the shop owes the supplier.
-- Party lists are sorted by most recent activity. Customers inactive for 30+ days with a balance due are grouped under "Inactive, balance due" (pattern from the chicken app).
+- Party lists are tables (Name, Contact, Owes us / We owe), sorted by most recent activity (default) or name. Customers inactive for 30+ days with a balance due are grouped under "Inactive, balance due" (pattern from the chicken app).
 
-### 3.4 Purchases (buying stock from suppliers)
+### 3.4 Purchases, khata sales and counter sales
 
-Form: supplier, business date (default today, PKT), supplier invoice number (optional), note, lines (item, quantity, **unit cost typed here**), total, **amount paid now** (optional, creates a payment-out), save.
+- **Purchases** are entered on the supplier profile and **khata sales** on the customer profile, one item per entry. Nothing is paid with an entry.
+- **Counter sale** (walk-in only): several items, bill-level discount, paid in full, then print.
+- The user types every price. A sale cannot exceed the quantity on hand; **Add purchase** and **Fix stock** are offered.
+- Printed bills never show cost or profit.
 
-- Posting increases stock and recalculates stock value (section 4).
-- A **quick-add item** button inside the purchase form lets the shopkeeper create a missing item without leaving the screen.
-- The remaining unpaid amount goes to the supplier's khata.
+### 3.5 Khata bills
 
-### 3.5 Sales
-
-Form: customer (default Walk-in), business date, lines, discount (bill-level), **amount received now**, save.
-
-- Add a line by searching an item. The search result shows name, company, code, desc, warehouses, quantity and the last price this item sold at.
-- Each line: quantity (cannot exceed quantity on hand), **unit selling price typed by the user** (no stored default price, D-09).
-- The screen shows live **cost, profit per line and profit for the bill**. A line sold **below cost** is highlighted in red with a warning. It is a warning only, not a block.
-- **Zero stock rule (D-10):** an item with quantity 0 is shown as "Out of stock" and cannot be added. If the shopkeeper believes the shelf has stock, the message offers **Add purchase** (opens a purchase pre-filled with that item) and **Fix stock** (opens a stock adjustment with reason "count correction").
-- The stock check is repeated inside the database transaction at save time.
-- Amount received now creates a payment-in linked to the sale. The rest goes to the customer's khata. Walk-in must pay in full.
-- After saving: **Print A4**, **Save PDF**, **Copy as PNG** (for WhatsApp). The printed bill never shows cost or profit.
+- A bill groups the unbilled entries, returns and payments of one party. Generating or restoring never changes balance, stock or profit.
+- Previous balance, subtotal, total, returns, paid, advance given back and remaining are stored, so a reprint keeps them. Party and shop details print as they are today.
 
 ### 3.6 Payments
 
-- **Payment in** from a customer, **payment out** to a supplier. Method: cash, bank, wallet (Easypaisa or JazzCash). Cheques are recorded as cash or bank (D-30).
-- Optional link to a specific sale or purchase; otherwise it reduces the party's overall balance.
-- **Refunds:** payment out to a customer (cash refund) or payment in from a supplier.
+- Entered on the party profile. Method: cash, bank or wallet, for information only. Cheques are recorded as cash or bank (D-30).
+- A payment above the balance becomes an advance after a warning. A refund cannot exceed the advance held.
 - Party **statement** (A4): opening balance, every document in a date range, running balance, closing balance.
 
 ### 3.7 Returns, voids and adjustments
@@ -272,35 +267,21 @@ Form: customer (default Walk-in), business date, lines, discount (bill-level), *
 
 ### 3.8 Expenses
 
-Category (Rent, Electricity, Salary, Transport, Miscellaneous, plus user-defined), amount, method, date, note. Expenses reduce net profit and cash. Void instead of delete.
+Category (Rent, Electricity, Salary, Transport, Miscellaneous, plus user-defined), amount, method, date, note. Entered in the Daily ledger. Expenses reduce profit after expenses. Void instead of delete.
 
 ### 3.9 Daily ledger (day book)
 
-Pick a date. The screen shows:
-
-- Header totals: sales (count and amount), cash received, credit given, purchases, payments to suppliers, returns, expenses, **gross profit**, **net profit**.
-- Cash by method (cash, bank, wallet): opening, money in, money out, closing.
-- Chronological lists: sales (bill no, customer, total, received, profit), purchases, payments in, payments out, expenses, returns, adjustments.
-- Optional **Close day**: shopkeeper types the counted cash; the app stores expected versus counted and the difference. This does not lock the day in v1.
-- Backdated entries (business date earlier than today) are allowed with a confirmation message.
+Pick a date: profit on sales, profit after expenses, the day's totals, and lists of sales, purchases, expenses, money received and paid, and returns. Purchases are never subtracted from profit. Back-dated entries ask for confirmation.
 
 ### 3.10 Reports and dashboard
 
-Dashboard: today's sales, today's profit, cash in hand, total receivables, total payables, stock value, low-stock count.
+Dashboard: profit today, sales today, expenses today, profit after expenses, customers owe us, we owe suppliers.
 
-Reports (all with date range where relevant, print A4, export to Excel):
-
-- Sales (by date, customer, item, company), purchases (by supplier, date)
-- **Profit** by item, company, name, customer, day, month
-- Stock list with valuation (filter by warehouse, company, zero stock, low stock)
-- Dead stock (no sale in N days)
-- Receivables ageing (0-30, 31-60, 61-90, 90+ days; payments applied to the oldest sales first), payables list
-- Expense summary; profit and loss for any period
-- Items with missing cost (opening stock entered at cost 0)
+Reports (not built yet; date range where relevant, print A4, export to Excel): sales, purchases, profit, stock with valuation, dead stock, receivables ageing, payables, expense summary, profit and loss, items with missing cost.
 
 ### 3.11 Bills and document numbers
 
-- Sale bill (A4): shop header (name, address, phone from Settings), bill number, date, customer, table (serial, item label `Name - Company - Code`, quantity, price, amount), subtotal, discount, total, received, **previous balance, this bill, paid, new balance**, footer text.
+- Counter sale bill (A4): shop header (name, address, phone from Settings), bill number, date, customer, table (serial, item label `Name - Company - Code`, quantity, price, amount), subtotal, discount, total, received, **previous balance, this bill, paid, new balance**, footer text.
 - Bills reproduce the item label **as it was when sold** (a snapshot is stored on each line), so later edits to item names never change old bills.
 - Numbers (D-27): `SL-000001` sales, `PU-000001` purchases, `RC-000001` payments in, `PV-000001` payments out, `SR-` sale returns, `PR-` purchase returns, `EX-` expenses, `AD-` adjustments. Never reused.
 - Dates use PKT. Every document stores a **business date** (`YYYY-MM-DD`, editable) and a **created timestamp** (epoch milliseconds).
@@ -309,7 +290,7 @@ Reports (all with date range where relevant, print A4, export to Excel):
 
 - **Start-up password**: required only when the app is freshly started (not after minimizing or switching windows). Settings has change-password with current, new and confirm fields. A **recovery code** is shown once at first setup (D-24).
 - **Backups:** automatic on app close and once a day, to two folders chosen in Settings (OneDrive and USB, D-33). Keep the last 30 daily files plus one per month. Manual "Backup now" and "Restore from backup" (the app first takes a safety backup of the current database). File names carry date and time (`khata-YYYY-MM-DD_HHmmss.db`); all files of the latest 30 backup days are kept, plus the last of each older month (D-43).
-- **Business profile:** shop name, address, phone, bill footer text, opening cash per method, go-live date.
+- **Business profile:** shop name, address, phone, bill footer text, go-live date.
 - Only **one running instance** of the app is allowed (prevents two copies opening the same database).
 
 ---
@@ -375,13 +356,11 @@ Ledger entries are derived from documents (never typed separately):
 
 ### 4.7 Cash
 
-For each method: cash balance = opening + payments in - payments out - expenses paid by that method. "Cash in hand" is the cash method balance.
-
-Transfers and owner money (D-59) also count: each place gains what is moved into it and loses what is moved out. They never enter profit and loss.
+Removed: the app keeps no cash, bank or wallet balances.
 
 ### 4.8 Immutability, voids and ordering
 
-- A posted document is never edited. Void and re-enter.
+- A posted document is never changed in place. An edit voids it and creates a new one in one transaction.
 - Voiding **reverses** the stock and ledger effect using the same formulas in reverse (for a sale void, stock returns at the stored cogs).
 - Costing follows **posting order** (D-20). A backdated purchase affects the average from the moment it is posted, not from its business date.
 - Document numbers are consumed even if a document is later voided.
@@ -717,7 +696,7 @@ auto-parts-khata/
 **Effort:** 2-3 days.
 
 **Tasks**
-- [ ] Resolve the questions in section 11 (code uniqueness, shop header details, tax-invoice need, opening cash, expense categories).
+- [ ] Resolve the questions in section 11 (code uniqueness, shop header details, tax-invoice need, expense categories).
 - [ ] Record the laptop specification (RAM, free disk, Windows build) and the A4 printer model.
 - [ ] Photograph sample pen-register pages (stock, a customer khata, a supplier khata) to confirm the data fits the model.
 - [ ] Collect a **sample dataset**: about 30 real items (with companies, codes, warehouses, quantities, costs), 5 suppliers and 5 customers with balances. This becomes the test fixture.
@@ -783,7 +762,7 @@ auto-parts-khata/
 **Tasks**
 - [ ] Main layout: sidebar (Dashboard, Sales, Purchases, Items, Customers, Suppliers, Payments, Expenses, Daily Ledger, Reports, Settings), top bar, global search shortcut.
 - [ ] Routing, keyboard shortcuts, toasts, error boundary, friendly error-code messages.
-- [ ] **First-run wizard:** business profile, password, **recovery code** (shown once), backup folder, opening cash by method, go-live date.
+- [ ] **First-run wizard:** business profile, password, **recovery code** (shown once), backup folder, go-live date.
 - [ ] **Lock screen** at start-up only (not on minimize or window switch); change-password form (current, new, confirm); recovery-code reset.
 - [ ] Backups: manual, automatic on close and daily, rotation (30 daily plus monthly), backup list, restore with safety copy, integrity check after each backup.
 - [ ] Settings screens for business details and bill footer text.
@@ -796,11 +775,11 @@ auto-parts-khata/
 **Effort:** 6-8 days.
 
 **Tasks**
-- [ ] Management screens for warehouses, item names, companies (create, rename, archive).
+- [ ] Management screens for warehouses, item names, companies (create, rename).
 - [ ] Item entry form (section 3.2): create-on-type dropdowns, multi-select warehouses, opening quantity and cost, **Save and add next**, **Duplicate**, keyboard flow.
 - [ ] Opening stock posts an `opening` movement and sets stock value.
 - [ ] Item list: search box, warehouse chips, filters, sortable virtualized table, row actions.
-- [ ] Edit item (including changing warehouses, always at least one), archive and unarchive.
+- [ ] Edit item (including changing warehouses, always at least one).
 - [ ] Item history screen (movements).
 - [ ] `search_text` maintenance on every change to an item, its warehouses, or a renamed name, company or warehouse.
 - [ ] Low-stock list and "missing cost" flag.
@@ -819,7 +798,7 @@ auto-parts-khata/
 **Effort:** 5-6 days.
 
 **Tasks**
-- [ ] Supplier list and form (opening balance, archive).
+- [ ] Supplier list and form (opening balance).
 - [ ] Purchase form with a line grid, item search, **quick-add item**, running total, amount paid now, validation, keyboard flow.
 - [ ] Purchase detail, list and filters (date, supplier, text).
 - [ ] Void purchase with the "would go negative" guard.
@@ -834,7 +813,7 @@ auto-parts-khata/
 **Effort:** 7-9 days. **Built; see Part A for what is not yet verified.**
 
 **Tasks**
-- [x] Customer list and form (opening balance, archive); Walk-in Customer seeded.
+- [x] Customer list and form (opening balance); Walk-in Customer seeded.
 - [x] Sale form: item search showing quantity and last sold price; quantity guard; typed price; live cost and profit per line and per bill; **below-cost warning**; bill discount; amount received now; Walk-in must pay in full.
 - [x] **Zero-stock block** with **Add purchase** and **Fix stock** shortcuts (D-23). Build a minimal Fix stock dialog now (item, new quantity change, reason, optional cost) on top of the Phase 3 adjustment service; Phase 10 adds the full adjustments screen.
 - [x] Save and post; stock check repeated in the transaction.
@@ -897,7 +876,7 @@ auto-parts-khata/
 
 ### Phase 11: Reports, dashboard and Excel export
 
-**Goal:** the reports in section 3.10, correct, printable and exportable.
+**Goal:** the reports in section 3.10, correct, printable and exportable. Cash reports are dropped (D-68). **Ask the developer before starting.**
 **Effort:** 5-6 days.
 
 **Tasks**
@@ -1001,7 +980,6 @@ Typing about 1,000 items at roughly 30 seconds each is **about 8 hours of work**
 3. Suppliers, each with an **opening balance** copied from the register (what the shop owes).
 4. Customers, each with an **opening balance** (what they owe).
 5. **Items, shelf by shelf.** For each shelf, count the pieces and enter name, company, code, desc, warehouses, quantity, and the best-known purchase cost. The count doubles as a physical stock take.
-6. Opening cash by method (cash, bank, wallet).
 7. Run "Verify data" and the stock list report; compare totals with the register.
 
 **Things to tell the shopkeeper**
@@ -1065,7 +1043,6 @@ Answered on 24 December 2026 (see D-15 and D-29 to D-36). Expense categories sta
 
 Still open:
 
-1. **Opening cash, bank and wallet:** not known yet. Enter at go-live in the first-run wizard.
 2. **Laptop and printer:** not bought yet. Keep the 4 GB design target; record the model and printer once bought.
 3. **Cost correction on purchase void or return:** closed, no correction line (D-37).
 4. **Sample data, register photos, bill and scope approval:** pending from the shopkeeper.

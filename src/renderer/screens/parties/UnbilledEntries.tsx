@@ -6,7 +6,7 @@ import type { PartyType } from '../../../shared/parties'
 import { businessDate } from '../../../shared/time'
 import { Button, call, useAction, useToast } from '../../ui'
 import { rupees } from '../ledger/common'
-import { INPUT, money } from '../purchases/common'
+import { INPUT, PANEL, money } from '../purchases/common'
 import { ItemPicker } from '../purchases/ItemPicker'
 import { useAsk } from './ask'
 
@@ -72,7 +72,7 @@ export function UnbilledEntries({ type, entries, ticked, onTick, onReturn, onCha
   const { busy, run } = useAction()
   const all = entries.every((e) => ticked(e.id))
   return (
-    <section aria-label={title} className="space-y-2">
+    <section aria-label={title} className={`${PANEL} space-y-2`}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {deleting && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-cover bg-amber-100 p-3">

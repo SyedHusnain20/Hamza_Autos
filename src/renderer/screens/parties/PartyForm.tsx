@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { formatMoney } from '../../../shared/money'
 import type { PartyDetail, PartyType } from '../../../shared/parties'
 import { Button, Field, call, useAction } from '../../ui'
-import { INPUT, money } from '../purchases/common'
+import { INPUT, PANEL, money } from '../purchases/common'
 
 const WORDS = {
   supplier: { one: 'Supplier', due: 'we owe the supplier', advance: 'the supplier holds our advance' },
@@ -34,19 +34,21 @@ export function PartyForm({ type, party, onSaved, onCancel }: {
   }
 
   return (
-    <form onSubmit={save} className="max-w-xl space-y-3">
+    <form onSubmit={save} className={`${PANEL} max-w-3xl space-y-3`}>
       <h2 className="text-lg font-semibold">{party ? 'Edit' : 'New'} {type}</h2>
-      <Field label={`${words.one} name`} value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} />
-      <Field label="Phone (optional)" value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)} />
-      <Field label="Address (optional)" value={address} maxLength={150} onChange={(e) => setAddress(e.target.value)} />
-      <div className="flex items-end gap-2">
-        <Field label="Opening balance (Rs.)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <select aria-label="Opening balance is" className={`${INPUT} py-2`} value={advance ? 'advance' : 'due'} onChange={(e) => setAdvance(e.target.value === 'advance')}>
-          <option value="due">{words.due}</option>
-          <option value="advance">{words.advance}</option>
-        </select>
+      <div className="grid grid-cols-2 items-end gap-3">
+        <Field label={`${words.one} name`} value={name} maxLength={80} autoFocus onChange={(e) => setName(e.target.value)} />
+        <Field label="Phone (optional)" value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)} />
+        <Field label="Address (optional)" value={address} maxLength={150} onChange={(e) => setAddress(e.target.value)} />
+        <div className="flex items-end gap-2">
+          <Field label="Opening balance (Rs.)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <select aria-label="Opening balance is" className={`${INPUT} py-2`} value={advance ? 'advance' : 'due'} onChange={(e) => setAdvance(e.target.value === 'advance')}>
+            <option value="due">{words.due}</option>
+            <option value="advance">{words.advance}</option>
+          </select>
+        </div>
+        <Field label="Note (optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
       </div>
-      <Field label="Note (optional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>Save {type}</Button>
         <Button plain onClick={onCancel}>Cancel</Button>

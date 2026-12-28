@@ -4,6 +4,7 @@ import type { PartyPayment, PartyType } from '../../../shared/parties'
 import { call } from '../../ui'
 import { METHOD_NAMES, rupees } from '../ledger/common'
 import { VoidBox } from '../VoidBox'
+import { PANEL } from '../purchases/common'
 
 /** What the payment was, in words: money the other way round must not look like an ordinary payment. */
 function kind(type: PartyType, p: PartyPayment) {
@@ -16,7 +17,7 @@ function kind(type: PartyType, p: PartyPayment) {
 export function PaymentHistory({ type, payments, onDeleted }: { type: PartyType; payments: PartyPayment[]; onDeleted: () => void }) {
   const [deleting, setDeleting] = useState<PartyPayment>()
   return (
-    <section aria-label="Payment history" className="space-y-2">
+    <section aria-label="Payment history" className={`${PANEL} space-y-2`}>
       <h2 className="text-lg font-semibold">Payment history</h2>
       {deleting && (
         <VoidBox key={deleting.id} action="Delete this payment" done="Payment deleted" onCancel={() => setDeleting(undefined)}

@@ -3,6 +3,7 @@ import type { Settings } from '../../shared/ipc'
 import { Button, Field, RecoveryCode, call, useAction, useToast } from '../ui'
 import { Restore } from './Restore'
 import { SettingsFields, useSettingsForm } from './SettingsFields'
+import { PANEL } from './purchases/common'
 
 function Details({ initial, onSaved }: { initial: Settings; onSaved: () => void }) {
   const form = useSettingsForm(initial)
@@ -83,15 +84,21 @@ export function SettingsScreen({ onChanged }: { onChanged: () => void }) {
 
   if (!settings) return null
   return (
-    <div className="max-w-2xl space-y-10">
-      <Details initial={settings} onSaved={() => { setBackups((n) => n + 1); onChanged() }} />
-      <section className="space-y-3">
+    <div className="grid max-w-5xl items-start gap-4 lg:grid-cols-2">
+      <div className={PANEL}>
+        <Details initial={settings} onSaved={() => { setBackups((n) => n + 1); onChanged() }} />
+      </div>
+      <div className="space-y-4">
+      <section className={`${PANEL} space-y-3`}>
         <h2 className="text-lg font-semibold">Backups</h2>
         <p>A backup is made once a day and when you close the app.</p>
         <Button disabled={busy} onClick={() => void backup()}>Back up now</Button>
         <Restore refresh={backups} onRestored={onChanged} />
       </section>
-      <Password />
+      <div className={PANEL}>
+        <Password />
+      </div>
+      </div>
     </div>
   )
 }

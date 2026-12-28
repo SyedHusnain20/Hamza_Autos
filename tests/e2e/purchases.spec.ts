@@ -103,6 +103,6 @@ test('purchase on the supplier profile with a new item; delete, and void of earl
   await expect(page.getByText('Voided because: wrong entry')).toBeVisible()
   await page.getByRole('button', { name: 'Back to profile' }).click()
   await page.getByRole('button', { name: 'Back to suppliers' }).click()
-  await expect(page.getByRole('button', { name: /Advance with supplier Rs\. 9,000/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Karachi Traders.*Advance with supplier Rs\. 9,000/ })).toBeVisible()
   await app.close()
 })

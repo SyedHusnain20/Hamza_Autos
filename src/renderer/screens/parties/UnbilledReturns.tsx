@@ -5,6 +5,7 @@ import type { PartyType } from '../../../shared/parties'
 import { call } from '../../ui'
 import { rupees } from '../ledger/common'
 import { VoidBox } from '../VoidBox'
+import { PANEL } from '../purchases/common'
 
 export function UnbilledReturns({ type, returns, ticked, follows, onTick, onChanged }: {
   type: PartyType; returns: KhataReturn[]; ticked: (r: KhataReturn) => boolean
@@ -15,7 +16,7 @@ export function UnbilledReturns({ type, returns, ticked, follows, onTick, onChan
   const [voiding, setVoiding] = useState<KhataReturn>()
   if (!returns.length) return null
   return (
-    <section aria-label="Returns (unbilled)" className="space-y-2">
+    <section aria-label="Returns (unbilled)" className={`${PANEL} space-y-2`}>
       <h2 className="text-lg font-semibold">Returns (unbilled)</h2>
       {voiding && (
         <VoidBox key={voiding.id} action="Void this return" done="Return voided" onCancel={() => setVoiding(undefined)}

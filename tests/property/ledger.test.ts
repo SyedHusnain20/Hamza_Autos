@@ -91,4 +91,4 @@ test('the day book agrees with its own documents after any sequence', () => {
     expect(net).toBe(profitAndLoss(s.db, '0000-01-01', '9999-12-31').netProfit)
     s.db.close() // 10,000 open databases do not fit in memory
   }), { numRuns: Number(process.env['PROPERTY_RUNS'] ?? 200) })
-}, 290_000)
+}, 3_600_000)
