@@ -5,6 +5,7 @@ import { BillsScreen } from './bills/BillsScreen'
 import { DashboardScreen } from './DashboardScreen'
 import { LedgerScreen } from './ledger/LedgerScreen'
 import { ItemsScreen } from './items/ItemsScreen'
+import { ReportsScreen } from './reports/ReportsScreen'
 import { PartiesScreen } from './parties/PartiesScreen'
 import { CounterScreen } from './sales/CounterScreen'
 import { SettingsScreen } from './SettingsScreen'
@@ -82,6 +83,7 @@ export function Shell({ status, onChanged }: { status: Status; onChanged: () => 
               : id === 'customers' ? <PartiesScreen type="customer" />
               : id === 'counter' ? <CounterScreen />
               : id === 'dashboard' ? <DashboardScreen />
+              : id === 'reports' ? <ReportsScreen />
               : id === 'ledger' ? <LedgerScreen />
               : id === 'bills' ? <BillsScreen />
               : <p>This screen is built in Phase {phase}.</p>}

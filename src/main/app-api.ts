@@ -22,6 +22,8 @@ import { billHtml } from './services/bill'
 import { partyBillHtml } from './services/partyBillDoc'
 import { addEntry, deleteEntry, deleteKhataPayment, editEntry, editKhataPayment, earlierRecords, listUnbilled } from './services/khata'
 import { generateBill, getBill, listBills, previewBill, restoreBill } from './services/partyBills'
+import { REPORTS } from '../shared/reports'
+import { getReport, reportHtml } from './services/reports'
 import { createPayment, partyPayments, voidPayment } from './services/payments'
 import { statementHtml } from './services/statement'
 import { assertNotWalkIn, getParty, listParties, updateParty } from './services/parties'
@@ -207,7 +209,12 @@ export function createAppApi(dbFile: string, dialogs: Dialogs, onError: (e: unkn
     'expenses.void': (p) => { voidExpense(db, p); return null },
     'ledger.day': ({ date }) => getDay(db, date),
     'ledger.profitAndLoss': ({ from, to }) => profitAndLoss(db, from, to),
-    'dashboard.get': () => getDashboard(db)
+    'dashboard.get': () => getDashboard(db),
+    'reports.get': (r) => getReport(db, r),
+    'reports.print': async (r) => {
+      await printer.print(reportHtml(db, { ...r, title: REPORTS[r.kind] }, getSetting(db, 'business_name') ?? ''))
+      return null
+    }
   }
 
   return {

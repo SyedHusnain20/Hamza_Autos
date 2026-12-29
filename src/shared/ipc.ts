@@ -1,3 +1,4 @@
+import { REPORTS, type Report, type ReportKind } from './reports'
 import { z } from 'zod'
 import type { Channel } from './channels'
 import type { ErrorCode } from './errors'
@@ -28,6 +29,9 @@ const range = z.strictObject({ id, from: z.iso.date().optional(), to: z.iso.date
 const ordered = (r: { from?: string | undefined; to?: string | undefined }) => !r.from || !r.to || r.from <= r.to
 const statementRange = range.refine(ordered, 'The start date is after the end date')
 const statementDoc = range.extend({ type: z.enum(['customer', 'supplier']) }).refine(ordered, 'The start date is after the end date')
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const report = z.strictObject({ kind: z.enum(Object.keys(REPORTS) as [ReportKind, ...ReportKind[]]), from: day, to: day })
 
 export const inputs = {
   'payments.ofParty': z.strictObject({ type: z.enum(['customer', 'supplier']), id }),
@@ -113,7 +117,9 @@ export const inputs = {
   'expenses.void': voidInput,
   'ledger.day': z.strictObject({ date: z.iso.date() }),
   'ledger.profitAndLoss': z.strictObject({ from: z.iso.date(), to: z.iso.date() }).refine(ordered, 'The start date is after the end date'),
-  'dashboard.get': z.undefined()
+  'dashboard.get': z.undefined(),
+  'reports.get': report,
+  'reports.print': report
 } satisfies Record<Channel, z.ZodType>
 
 export type Settings = z.infer<typeof settingsInput>
@@ -125,6 +131,8 @@ export interface Outputs {
   'payments.create': { id: number }
   'payments.void': null
   'statements.print': null
+  'reports.get': Report
+  'reports.print': null
   'statements.pdf': string | null
   'statements.png': null
   'auth.status': Status
