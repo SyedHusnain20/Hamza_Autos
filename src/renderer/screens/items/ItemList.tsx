@@ -125,7 +125,7 @@ export function ItemList({ filter, setFilter, onNew, onOpen, onHistory, onFix }:
             </button>
           ))}
         </div>
-        <div ref={box} onScroll={(e) => setTop(e.currentTarget.scrollTop)} className="h-[calc(100vh-27rem)] min-h-60 overflow-auto">
+        <div ref={box} onScroll={(e) => setTop(e.currentTarget.scrollTop)} className="h-[calc(100vh-24rem)] min-h-60 overflow-auto">
           <div style={{ height: sorted.length * ROW, paddingTop: first * ROW }} className="box-border">
             {visible.map((r) => (
               <div key={r.id} role="button" tabIndex={0} data-testid="item-row" style={{ height: ROW }}

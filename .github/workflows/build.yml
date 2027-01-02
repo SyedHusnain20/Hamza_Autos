@@ -1,5 +1,13 @@
 name: build
-on: [push, pull_request]
+
+# Runs on every push to main and on pull requests. The "Run workflow" button
+# on the Actions tab builds a fresh installer without a new commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -14,5 +22,10 @@ jobs:
       - run: npm test
       - run: npm run dist
       - run: npm run test:e2e
+      - run: node scripts/smoke-packaged.mjs
       - uses: actions/upload-artifact@v4
-        with: { name: installer, path: dist/*.exe }
+        with:
+          name: AutoPartsKhata-installer
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 90

@@ -4,7 +4,7 @@
 @theme {
   --color-cover: #8e1f24;
   --color-cover-deep: #6e161a;
-  --color-paper: #fcfcfa;
+  --color-paper: #f3f5f2;
   --color-rule: #d5dad3;
   --color-ink: #1b2420;
   --color-action: #1d5c46;
@@ -13,3 +13,16 @@
 html, body, #root { height: 100%; }
 body { background: var(--color-paper); color: var(--color-ink); font-size: 16px; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
 :focus-visible { outline: 3px solid #d99a1e; outline-offset: 1px; }
+
+/* Shared polish. Unlayered on purpose, so it applies on every screen. */
+input:not([type=checkbox]):hover, select:hover { border-color: #9aa69c; }
+button:not(:disabled), select, input[type=checkbox] { cursor: pointer; }
+button, a { transition: background-color .12s, filter .12s; }
+button:disabled { cursor: default; }
+main button.underline { color: var(--color-action); text-underline-offset: 3px; }
+main button.underline:hover { filter: brightness(1.4); }
+main table.w-full :is(th, td) { padding-inline: .625rem; }
+main table thead th { background: #eef1ed; color: #55625a; font-size: .875rem; font-weight: 600; padding-block: .5rem; }
+main table.w-full tbody tr:hover:not([class*="bg-red"]) { background: #eaf2ee; }
+/* Lock and setup: the stitched cover of the bahi */
+.bg-cover > main { outline: 2px dashed rgb(255 255 255 / .55); outline-offset: 10px; }

@@ -1,40 +1,30 @@
-# Auto Parts Khata: Phase 11, part 1 (Reports)
+# Auto Parts Khata 1.0.0: release build
 
 ## What changed
-- **Reports** page: sales, purchases, profit (day, month, item, company, name, customer), profit and loss, expenses, stock value, not sold in 90 days, missing cost, customers owe us by age, we owe suppliers.
-- **Print A4** and **Export to Excel** (a .csv file that Excel opens).
-- No database change. No new packages.
+- `.github/workflows/build.yml`: manual "Run workflow" button, opens the packaged app before uploading, installer kept 90 days.
+- `scripts/smoke-packaged.mjs`: the packaged-app check (build server only).
+- `build/icon.ico`: app icon ("HA" on the red cover).
+- Version 1.0.0 in `package.json` and `package-lock.json`.
+- Includes the UI polish from the last round.
 
-Added: `src/main/services/reports.ts`, `src/shared/reports.ts`, `src/renderer/screens/reports/ReportsScreen.tsx`, `tests/unit/reports.test.ts`.
-Changed: `src/shared/channels.ts`, `src/shared/ipc.ts`, `src/main/app-api.ts`, `src/renderer/screens/Shell.tsx`.
-
-## Choices to confirm
-1. Age groups are 0-30, 31-60, 61-90 and over 90 days. Payments settle the oldest dues first. The opening balance counts as over 90.
-2. "Not sold" means 90 days.
-3. In profit by item, company and name, counter discounts are one "Bill discounts" row.
-
-## Not done
-Real .xlsx files (ExcelJS), warehouse/company/party filters, low-stock count on the Dashboard, speed test on three years of data.
-
-## Run and test (PowerShell)
+## Get the installer
+1. Copy these files over your repo folder (include the hidden `.github` folder), then:
 ```powershell
-npm ci
-npm run setup
-npm test            # 104 pass
-npm run typecheck
-npm run lint
-npm run build
-npm run test:e2e    # 9 pass
-node scripts/demo-data.mjs
+git add -A
+git commit -m "chore(release): v1.0.0 with app icon, installer check and UI polish"
+git push
 ```
-On the demo data, open **Reports**:
-1. Set From to a date four months ago. **Profit and loss**: note "Profit on sales". **Profit by day** and **Profit by item** totals must equal it.
-2. **Customers owe us, by age**: the Total column total equals the Dashboard's "Customers owe us".
-3. Press **Print A4**, then **Export to Excel** and open the file.
+2. GitHub > **Actions** > **build** > the newest run. Wait for the green tick.
+3. Under **Artifacts**, download **AutoPartsKhata-installer**, unzip it and run the Setup .exe.
 
-Not checked: the Reports screen, printing and export were not clicked through. Nothing was run on Windows.
+## Check on a Windows PC before handover
+- Install, finish setup, choose the OneDrive and USB backup folders.
+- Add an item, make a counter sale, print one A4 bill on the shop printer.
+- Close and reopen: password is asked, data is there.
+- Restore a backup once.
+- Install the same .exe again: data must still be there.
 
-## Commit message
-```
-feat(reports): add reports with A4 print and CSV export
-```
+## On the client's laptop
+- The installer is not code-signed. If Windows shows "Windows protected your PC", press **More info**, then **Run anyway**.
+- Data lives in `%APPDATA%\Auto Parts Khata`, separate from the program.
+- Do not run `demo-data.mjs` for the client; the installer starts empty.

@@ -11,7 +11,7 @@ const EVERY: SaleFilter = { customerId: WALK_IN_ID, text: '' }
 
 /** Walk-in sales. */
 export function CounterScreen() {
-  const [open, setOpen] = useState<number | 'new'>()
+  const [open, setOpen] = useState<number | 'new' | undefined>(location.hash === '#counter/new' ? 'new' : undefined)
   const [filter, setFilter] = useState(EVERY)
   const [rows, setRows] = useState<SaleRow[]>()
   const request = useRef(0)

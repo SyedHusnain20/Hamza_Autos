@@ -90,7 +90,7 @@ export function Field({ label, ...props }: { label: string } & ComponentProps<'i
 }
 
 export function Button({ plain, ...props }: { plain?: boolean } & ComponentProps<'button'>) {
-  const look = plain ? 'border border-rule bg-white' : 'bg-action text-white'
+  const look = plain ? 'border border-rule bg-white enabled:hover:bg-rule/40' : 'bg-action text-white shadow-sm enabled:hover:brightness-115'
   return <button type="button" {...props} className={`rounded px-4 py-2 font-semibold disabled:opacity-50 ${look}`} />
 }
 
